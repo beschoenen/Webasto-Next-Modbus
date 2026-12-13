@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Unite session RFID and identity over Modbus.** The *User ID* sensor (disabled by default) now shows the RFID tag of the session on the Unite, read from input register 1516 (firmware 3.156 or newer). The serial number and firmware version appear on the device page; they are read once after the first successful poll. The registers and their UTF-16BE text decoding are the ones evcc uses for the same wallbox.
 - **Unite settings from the REST API**, which Home Assistant can show and change: *Authorization mode* (RFID list, any RFID card, autostart or the OCPP backend) and operation mode as selects; installation current limit, load shedding minimum current and unbalanced load maximum current as numbers; off-peak charging, off-peak charging on weekends, unbalanced load detection, Wi-Fi hotspot and continue charging after power loss as switches. The off-peak interval and the load management mode are read-only sensors. With *Accept All RFID Cards* or *Autostart*, turning free charging off does not keep others from charging. Writes to these fields are not yet tested on a wallbox ([#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)).
 
 ### Fixed

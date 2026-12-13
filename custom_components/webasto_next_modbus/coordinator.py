@@ -8,6 +8,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -16,6 +17,7 @@ from .const import (
     FAILURE_ISSUE_THRESHOLD,
     MODEL,
     MODEL_NEXT,
+    get_identity_registers,
 )
 from .device_trigger import (
     TRIGGER_CABLE_CONNECTED,
@@ -70,6 +72,10 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # each retry and connection_restored never followed.
         self._connection_online: bool | None = None
         self._issue_id = connection_issue_id(entry_id)
+        # Unite identity (serial number, firmware) is read once, after the
+        # first successful poll; a few tries cover a wallbox that is busy.
+        self._identity_registers = get_identity_registers(model)
+        self._identity_attempts_left = 3 if self._identity_registers else 0
 
         super().__init__(
             hass,
@@ -120,8 +126,40 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._emit_charging_triggers(previous_data, data)
             self._emit_cable_triggers(previous_data, data)
             self._emit_fault_trigger(previous_data, data)
+            if self._identity_attempts_left:
+                await self._async_read_identity()
 
             return data
+
+    async def _async_read_identity(self) -> None:
+        """Read the Unite's serial number and firmware for the device page."""
+
+        self._identity_attempts_left -= 1
+        values: dict[str, str] = {}
+        for register in self._identity_registers:
+            try:
+                value = await self._bridge.async_read_register(register)
+            except WebastoModbusError as err:
+                _LOGGER.debug("Reading %s failed: %s", register.key, err)
+                continue
+            if isinstance(value, str) and value:
+                values[register.key] = value
+        if not values:
+            return
+        self._identity_attempts_left = 0
+        if self.config_entry is None:
+            return
+        # Pass only what was read: None would clear a value on the device page.
+        kwargs: dict[str, str] = {}
+        if "serial_number" in values:
+            kwargs["serial_number"] = values["serial_number"]
+        if "firmware_version" in values:
+            kwargs["sw_version"] = values["firmware_version"]
+        dr.async_get(self.hass).async_get_or_create(
+            config_entry_id=self.config_entry.entry_id,
+            identifiers={(DOMAIN, self._device_slug)},
+            **kwargs,  # type: ignore[arg-type]
+        )
 
     def _emit_charging_triggers(
         self,
