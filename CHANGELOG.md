@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Signing in again with the same REST password resumes REST updates.** After a rejected login (for example a temporary account lock), REST polling stops until the entry reloads. Reauthentication or saving the options without a change did not reload, so the REST entities stayed stale until a restart.
+- **Switches, numbers and selects no longer show a requested value forever.** When the wallbox accepted a write but did not apply it (for example free charging or the Unite phase switch), the entity kept showing the requested state. It now shows the reported state again after 90 seconds.
+- **A malformed item in a REST answer no longer fails the whole REST update.** Items that are not objects (for example `null` while the web server starts) are skipped.
+
+### Documentation
+
+- **New [`docs/rest-api-unite.md`](docs/rest-api-unite.md)** lists the 133 REST configuration fields of a Unite, with their allowed values and notes on authorization mode, off-peak charging, installation limits and the Wi-Fi hotspot ([#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)).
+
+### Development
+
+- **New `scripts/rest_dump.py`** reads the REST API of a Next or Unite (one login, only `GET` requests) and writes a JSON file with passwords, keys, RFID tags and addresses hidden. See [`docs/rest-api-reverse-engineering.md`](docs/rest-api-reverse-engineering.md).
+
 ## [2.0.2] - 2026-12-13 - REST login on newer Unite firmware
 
 ### Fixed

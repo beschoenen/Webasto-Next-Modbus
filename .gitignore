@@ -25,3 +25,6 @@ scripts/life_bit_minimal.py
 scripts/analyze_webinterface.py
 scripts/capture_api.py
 .claude/settings.local.json
+
+# REST API dumps contain private data
+*-dump.json

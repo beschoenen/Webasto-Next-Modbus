@@ -13,4 +13,5 @@
 - [Contributing](../CONTRIBUTING.md) and [development](development.md): setup, checks, simulator, releases
 - [Architecture](architecture.md): register map, data flow, error handling
 - [REST API](rest-api.md): the wallbox web interface API
+- [REST API on the Unite](rest-api-unite.md): every configuration field one Unite returned
 - [REST API reverse-engineering](rest-api-reverse-engineering.md): finding endpoints that are not covered yet
