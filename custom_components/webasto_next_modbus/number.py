@@ -31,7 +31,12 @@ from .const import (
     get_number_registers,
 )
 from .coordinator import WebastoDataCoordinator
-from .entity import WebastoRegisterEntity, WebastoRestEntity
+from .entity import (
+    WebastoRegisterEntity,
+    WebastoRestEntity,
+    pending_expired,
+    pending_started,
+)
 from .hub import ModbusBridge, WebastoModbusError
 from .rest_client import RestClientError
 from .rest_coordinator import WebastoRestCoordinator
@@ -302,6 +307,7 @@ class WebastoLedBrightness(WebastoRestEntity, NumberEntity):
     ) -> None:
         super().__init__(coordinator, host, "led_brightness", device_name, model_name)
         self._pending_value: int | None = None
+        self._pending_since = 0.0
         self._update_from_rest()
 
     def _update_from_rest(self) -> None:
@@ -315,7 +321,9 @@ class WebastoLedBrightness(WebastoRestEntity, NumberEntity):
         )
         # Drop the optimistic value once the wallbox confirms it via REST,
         # so a stale cached value can't bounce the slider back.
-        if self._pending_value is not None and current == self._pending_value:
+        if self._pending_value is not None and (
+            current == self._pending_value or pending_expired(self._pending_since)
+        ):
             self._pending_value = None
 
         if self._pending_value is not None:
@@ -332,6 +340,7 @@ class WebastoLedBrightness(WebastoRestEntity, NumberEntity):
 
         int_value = round(value)
         self._pending_value = int_value
+        self._pending_since = pending_started()
         self._attr_native_value = float(int_value)
         if self.hass is not None:
             self.async_write_ha_state()
@@ -378,6 +387,7 @@ class WebastoRandomisedDelay(WebastoRestEntity, NumberEntity):
     ) -> None:
         super().__init__(coordinator, host, "randomised_delay", device_name, model_name)
         self._pending_value: int | None = None
+        self._pending_since = 0.0
         self._update_from_rest()
 
     def _update_from_rest(self) -> None:
@@ -389,7 +399,9 @@ class WebastoRandomisedDelay(WebastoRestEntity, NumberEntity):
             if rest_data is None or rest_data.randomised_delay is None
             else int(rest_data.randomised_delay)
         )
-        if self._pending_value is not None and current == self._pending_value:
+        if self._pending_value is not None and (
+            current == self._pending_value or pending_expired(self._pending_since)
+        ):
             self._pending_value = None
 
         if self._pending_value is not None:
@@ -406,6 +418,7 @@ class WebastoRandomisedDelay(WebastoRestEntity, NumberEntity):
 
         int_value = round(value)
         self._pending_value = int_value
+        self._pending_since = pending_started()
         self._attr_native_value = float(int_value)
         if self.hass is not None:
             self.async_write_ha_state()
