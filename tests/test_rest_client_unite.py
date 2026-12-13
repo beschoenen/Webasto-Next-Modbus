@@ -49,6 +49,93 @@ async def test_unite_get_data_parses_configuration_fields() -> None:
     assert data.comboard_sw_version is None
 
 
+SETTINGS_FIELDS = [
+    {"fieldKey": "authorizationMode.mode", "value": "acceptAll"},
+    {"fieldKey": "installationSettings.operationMode", "value": 2},
+    {"fieldKey": "generalSettings.ecoCharge", "value": 1},
+    {"fieldKey": "generalSettings.ecoChargeWeekends", "value": 0},
+    {"fieldKey": "generalSettings.ecoChargeInterval", "value": "22:00, 06:00"},
+    {"fieldKey": "installationSettings.currentLimiterValue", "value": 16},
+    {"fieldKey": "installationSettings.loadSheddingMinimumCurrent", "value": "8"},
+    {"fieldKey": "installationSettings.unbalancedLoadDetection", "value": 1},
+    {"fieldKey": "installationSettings.unbalancedLoadDetectionMaxCurrent", "value": 20},
+    {"fieldKey": "dlmSettings.dlmMode", "value": "Enabled"},
+    {"fieldKey": "wifiHotspotSettings.enable", "value": "true"},
+    {"fieldKey": "ocppConfigurations.continueChargingAfterPowerLoss", "value": "True"},
+    {"fieldKey": "wifiSettings.password", "value": "wifi-secret"},
+    {"fieldKey": "wifiHotspotSettings.password", "value": "hotspot-secret"},
+    {"fieldKey": "ocppConfigurations.authorizationKey", "value": "ocpp-secret"},
+    {"fieldKey": "authorizationMode.localList", "value": "04A1B2,04C3D4"},
+]
+
+
+async def test_unite_settings_are_parsed() -> None:
+    client = _unite_client()
+    client._get = AsyncMock(return_value=SETTINGS_FIELDS)  # type: ignore[method-assign]
+
+    data = await client.get_data()
+
+    assert data.authorization_mode == "accept_all"
+    assert data.operation_mode == "peak_off_peak"
+    assert data.off_peak_charging is True
+    assert data.off_peak_weekends is False
+    assert data.off_peak_interval == "22:00, 06:00"
+    assert data.installation_current_limit == 16
+    assert data.load_shedding_minimum_current == 8
+    assert data.unbalanced_load_detection is True
+    assert data.unbalanced_load_max_current == 20
+    assert data.load_management_mode == "master_slave"
+    assert data.wifi_hotspot_enabled is True
+    assert data.continue_charging_after_power_loss is True
+
+
+async def test_unite_secrets_are_not_kept() -> None:
+    """The endpoint returns passwords and keys; none may end up in RestData."""
+
+    from dataclasses import asdict
+
+    client = _unite_client()
+    client._get = AsyncMock(return_value=SETTINGS_FIELDS)  # type: ignore[method-assign]
+
+    data = await client.get_data()
+
+    kept = repr(asdict(data))
+    for secret in ("wifi-secret", "hotspot-secret", "ocpp-secret", "04A1B2"):
+        assert secret not in kept
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("authorizationMode.mode", "somethingNew"),
+        ("installationSettings.operationMode", 9),
+        ("dlmSettings.dlmMode", "Other"),
+        ("generalSettings.ecoCharge", "maybe"),
+        ("generalSettings.ecoChargeInterval", "-, -"),
+        ("installationSettings.currentLimiterValue", "n/a"),
+    ],
+)
+async def test_unite_unknown_setting_values_are_unknown(field: str, value: object) -> None:
+    """An unexpected value shows as unknown, never as a wrong state."""
+
+    client = _unite_client()
+    client._get = AsyncMock(  # type: ignore[method-assign]
+        return_value=[{"fieldKey": field, "value": value}]
+    )
+
+    data = await client.get_data()
+
+    attribute = {
+        "authorizationMode.mode": "authorization_mode",
+        "installationSettings.operationMode": "operation_mode",
+        "dlmSettings.dlmMode": "load_management_mode",
+        "generalSettings.ecoCharge": "off_peak_charging",
+        "generalSettings.ecoChargeInterval": "off_peak_interval",
+        "installationSettings.currentLimiterValue": "installation_current_limit",
+    }[field]
+    assert getattr(data, attribute) is None
+
+
 async def test_unite_free_charging_true_parses() -> None:
     client = _unite_client()
     client._get = AsyncMock(  # type: ignore[method-assign]
@@ -138,6 +225,41 @@ async def test_unite_set_led_dimming_rejects_unknown_level() -> None:
 
     with pytest.raises(ValueError, match="Unknown LED dimming level"):
         await client.set_led_dimming_level("bogus")
+    client._update_config.assert_not_awaited()
+
+
+async def test_unite_set_setting_payload() -> None:
+    client = _unite_client()
+    client._update_config = AsyncMock()  # type: ignore[method-assign]
+
+    await client.set_unite_setting("authorizationMode.mode", "localList")
+
+    client._update_config.assert_awaited_once_with(
+        [{"fieldKey": "authorizationMode.mode", "value": "localList"}]
+    )
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["dlmSettings.dlmMode", "wifiSettings.password", "ocppConfigurations.authorizationKey"],
+)
+async def test_unite_set_setting_refuses_other_fields(field: str) -> None:
+    """Only the listed settings may be written; never network or secret fields."""
+
+    client = _unite_client()
+    client._update_config = AsyncMock()  # type: ignore[method-assign]
+
+    with pytest.raises(ValueError, match="cannot be changed"):
+        await client.set_unite_setting(field, "x")
+    client._update_config.assert_not_awaited()
+
+
+async def test_next_set_unite_setting_is_rejected() -> None:
+    client = _next_client()
+    client._update_config = AsyncMock()  # type: ignore[method-assign]
+
+    with pytest.raises(RestClientError):
+        await client.set_unite_setting("authorizationMode.mode", "localList")
     client._update_config.assert_not_awaited()
 
 

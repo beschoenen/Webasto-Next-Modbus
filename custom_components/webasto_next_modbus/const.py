@@ -52,6 +52,42 @@ UNITE_LED_DIMMING_API_TO_OPTION: Final = {
 }
 UNITE_RANDOMISED_DELAY_MAX: Final = 1800  # seconds
 
+# Read-only Unite settings from /api/configuration-fields/, mapped from the
+# wallbox value to the Home Assistant state (lowercase slugs for enum sensors).
+# An unknown value becomes None (unknown) instead of a wrong state.
+UNITE_AUTHORIZATION_MODES: Final = {
+    "localList": "local_list",  # RFID cards on the wallbox's list
+    "acceptAll": "accept_all",  # any RFID card
+    "autoStart": "auto_start",  # every vehicle, no card
+    "ocppList": "ocpp_list",  # the OCPP backend decides
+}
+UNITE_OPERATION_MODES: Final = {"1": "normal", "2": "peak_off_peak", "3": "tic"}
+UNITE_LOAD_MANAGEMENT_MODES: Final = {
+    "Enabled": "master_slave",
+    "Modbus": "modbus_tcp",
+    "Disabled": "disabled",
+}
+# Unite settings Home Assistant may change. Load management mode stays
+# read-only: switching it away from Modbus TCP can cut the Modbus control this
+# integration relies on. The off-peak interval stays read-only because the
+# format of a set interval is not known.
+UNITE_WRITABLE_FIELDS: Final = frozenset(
+    {
+        "authorizationMode.mode",
+        "installationSettings.operationMode",
+        "installationSettings.currentLimiterValue",
+        "installationSettings.loadSheddingMinimumCurrent",
+        "installationSettings.unbalancedLoadDetection",
+        "installationSettings.unbalancedLoadDetectionMaxCurrent",
+        "generalSettings.ecoCharge",
+        "generalSettings.ecoChargeWeekends",
+        "wifiHotspotSettings.enable",
+        "ocppConfigurations.continueChargingAfterPowerLoss",
+    }
+)
+UNITE_CURRENT_LIMIT_MIN: Final = 6  # A, per the wallbox's field description
+UNITE_CURRENT_LIMIT_MAX: Final = 32  # A
+
 VARIANT_11_KW: Final = "11kw"
 VARIANT_22_KW: Final = "22kw"
 DEFAULT_VARIANT: Final = VARIANT_22_KW

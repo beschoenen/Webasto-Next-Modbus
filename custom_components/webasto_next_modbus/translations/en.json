@@ -254,6 +254,17 @@
         "state": {
           "ok": "No Error"
         }
+      },
+      "off_peak_interval": {
+        "name": "Off-Peak Interval"
+      },
+      "load_management_mode": {
+        "name": "Load Management Mode",
+        "state": {
+          "master_slave": "Master/Slave",
+          "modbus_tcp": "Modbus TCP",
+          "disabled": "Disabled"
+        }
       }
     },
     "text": {
@@ -276,6 +287,15 @@
       },
       "randomised_delay": {
         "name": "Randomised start delay"
+      },
+      "installation_current_limit": {
+        "name": "Installation Current Limit"
+      },
+      "load_shedding_minimum_current": {
+        "name": "Load Shedding Minimum Current"
+      },
+      "unbalanced_load_max_current": {
+        "name": "Unbalanced Load Max Current"
       }
     },
     "button": {
@@ -298,6 +318,21 @@
       },
       "phase_switch": {
         "name": "Three-phase charging"
+      },
+      "off_peak_charging": {
+        "name": "Off-Peak Charging"
+      },
+      "off_peak_weekends": {
+        "name": "Off-Peak Charging on Weekends"
+      },
+      "unbalanced_load_detection": {
+        "name": "Unbalanced Load Detection"
+      },
+      "wifi_hotspot": {
+        "name": "Wi-Fi Hotspot"
+      },
+      "continue_charging_after_power_loss": {
+        "name": "Continue Charging After Power Loss"
       }
     },
     "select": {
@@ -309,6 +344,23 @@
           "mid": "Medium",
           "high": "High",
           "time_based": "Time based"
+        }
+      },
+      "authorization_mode": {
+        "name": "Authorization Mode",
+        "state": {
+          "local_list": "RFID Local List",
+          "accept_all": "Accept All RFID Cards",
+          "auto_start": "Autostart",
+          "ocpp_list": "OCPP Backend"
+        }
+      },
+      "operation_mode": {
+        "name": "Operation Mode",
+        "state": {
+          "normal": "Normal",
+          "peak_off_peak": "Peak / Off-Peak",
+          "tic": "TIC"
         }
       }
     }
@@ -367,6 +419,9 @@
     },
     "rest_update_failed": {
       "message": "Reading data from the wallbox web interface failed: {error}"
+    },
+    "set_setting_failed": {
+      "message": "Failed to change the wallbox setting: {error}"
     }
   },
   "device_automation": {

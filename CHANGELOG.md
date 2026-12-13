@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Unite settings from the REST API**, which Home Assistant can show and change: *Authorization mode* (RFID list, any RFID card, autostart or the OCPP backend) and operation mode as selects; installation current limit, load shedding minimum current and unbalanced load maximum current as numbers; off-peak charging, off-peak charging on weekends, unbalanced load detection, Wi-Fi hotspot and continue charging after power loss as switches. The off-peak interval and the load management mode are read-only sensors. With *Accept All RFID Cards* or *Autostart*, turning free charging off does not keep others from charging. Writes to these fields are not yet tested on a wallbox ([#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)).
+
 ### Fixed
 
 - **Signing in again with the same REST password resumes REST updates.** After a rejected login (for example a temporary account lock), REST polling stops until the entry reloads. Reauthentication or saving the options without a change did not reload, so the REST entities stayed stale until a restart.

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import CONF_HOST, EntityCategory
 from homeassistant.core import HomeAssistant
@@ -12,14 +15,53 @@ from . import WebastoConfigEntry
 from .const import (
     DOMAIN,
     MODEL_UNITE,
+    UNITE_AUTHORIZATION_MODES,
     UNITE_LED_DIMMING_API_TO_OPTION,
     UNITE_LED_DIMMING_OPTION_TO_API,
+    UNITE_OPERATION_MODES,
 )
-from .entity import WebastoRestEntity, pending_expired, pending_started
-from .rest_client import RestClientError
+from .entity import (
+    WebastoRestEntity,
+    WebastoUniteSettingEntity,
+    pending_expired,
+    pending_started,
+)
+from .rest_client import RestClientError, RestData
 from .rest_coordinator import WebastoRestCoordinator
 
 PARALLEL_UPDATES = 0
+
+
+@dataclass(frozen=True)
+class UniteSettingSelectDefinition:
+    """A Unite setting with fixed options (Home Assistant option to API value)."""
+
+    key: str
+    field_key: str
+    value_fn: Callable[[RestData], str | None]
+    option_to_api: dict[str, str]
+    entity_category: EntityCategory | None = EntityCategory.CONFIG
+
+
+UNITE_SETTING_SELECTS: list[UniteSettingSelectDefinition] = [
+    UniteSettingSelectDefinition(
+        # Who can start a session. Not a config entity, so it shows on
+        # dashboards: with accept_all or auto_start, turning free charging
+        # off does not keep others from charging, and with ocpp_list only
+        # the OCPP backend can start a session.
+        "authorization_mode",
+        "authorizationMode.mode",
+        lambda d: d.authorization_mode,
+        {option: api for api, option in UNITE_AUTHORIZATION_MODES.items()},
+        entity_category=None,
+    ),
+    UniteSettingSelectDefinition(
+        "operation_mode",
+        "installationSettings.operationMode",
+        lambda d: d.operation_mode,
+        {option: api for api, option in UNITE_OPERATION_MODES.items()},
+    ),
+]
 
 
 async def async_setup_entry(
@@ -44,6 +86,16 @@ async def async_setup_entry(
                 runtime.device_name,
                 runtime.coordinator.device_model_name,
             )
+        )
+        entities.extend(
+            WebastoUniteSettingSelect(
+                rest,
+                host,
+                definition,
+                runtime.device_name,
+                runtime.coordinator.device_model_name,
+            )
+            for definition in UNITE_SETTING_SELECTS
         )
 
     async_add_entities(entities)
@@ -116,3 +168,37 @@ class WebastoLedDimming(WebastoRestEntity, SelectEntity):
         # Re-fetch the REST data now (regular polling is throttled) so the UI
         # shows the level the wallbox actually has.
         await self.coordinator.async_refresh_after_write()
+
+
+class WebastoUniteSettingSelect(WebastoUniteSettingEntity, SelectEntity):
+    """A Unite setting with fixed options, changed over REST."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: WebastoRestCoordinator,
+        host: str,
+        definition: UniteSettingSelectDefinition,
+        device_name: str,
+        model_name: str,
+    ) -> None:
+        self._definition = definition
+        self._attr_options = list(definition.option_to_api)
+        self._attr_entity_category = definition.entity_category
+        super().__init__(
+            coordinator,
+            host,
+            definition.key,
+            definition.field_key,
+            definition.value_fn,
+            device_name,
+            model_name,
+        )
+
+    def _show(self, value: str | None) -> None:
+        self._attr_current_option = value
+
+    async def async_select_option(self, option: str) -> None:
+        """Write the selected option to the wallbox."""
+        await self._async_write(option, self._definition.option_to_api[option])
