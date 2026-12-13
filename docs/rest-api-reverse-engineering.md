@@ -10,6 +10,16 @@ The REST mapping shipped by this integration was reverse-engineered against a **
 - Web-interface credentials (default user `admin`; the password is set during commissioning).
 - `curl` and `jq` (or any HTTP client). The wallbox uses a self-signed TLS certificate, so verification has to be disabled (`curl -k`).
 
+## Quick start: the dump script
+
+[`scripts/rest_dump.py`](../scripts/rest_dump.py) does steps 1 and 2 for both models. It logs in once, sends only `GET` requests, hides private values (passwords, keys, tags, addresses), prints every field and writes a JSON file:
+
+```bash
+python3 scripts/rest_dump.py 192.168.1.50 --out wallbox-rest-dump.json
+```
+
+It asks for the password on the terminal. Read the output file before you share it: a firmware can return private fields the script does not know.
+
 ## Step 1 — Authenticate
 
 The web API is JWT-based. Log in once to obtain an `access_token` (valid for ~1 hour):

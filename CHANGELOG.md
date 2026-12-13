@@ -19,9 +19,11 @@
 
 - **Shorter README**: install, setup, blueprints and the most common problems on one page. Entities, actions and data updates moved to [`docs/reference.md`](docs/reference.md), troubleshooting and limitations to [`docs/support.md`](docs/support.md).
 - **New [`docs/automations.md`](docs/automations.md)** describes every device trigger, when it fires and the variables it passes (such as `trigger.fault_code`), with YAML examples.
+- **New [`docs/rest-api-unite.md`](docs/rest-api-unite.md)** lists the 133 REST configuration fields of a Unite, with their allowed values and notes on authorization mode, off-peak charging, installation limits and the Wi-Fi hotspot ([#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)).
 
 ### Development
 
+- **New `scripts/rest_dump.py`** reads the REST API of a Next or Unite (one login, only `GET` requests) and writes a JSON file with passwords, keys, RFID tags and addresses hidden. See [`docs/rest-api-reverse-engineering.md`](docs/rest-api-reverse-engineering.md).
 - **The `virtual_wallbox` TCP simulator runs on tmodbus' Modbus server** instead of pymodbus' datastore API, which pymodbus 3.15 deprecated and v4 removes ([#109](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/109)). `serve_tcp` and the `virtual-wallbox` CLI work as before; `VirtualWallboxRegisters` and `build_router` replace the pymodbus data block and device context.
 - `AGENTS.md` rewritten for coding agents: rules and pitfalls only, including the Next / Unite split. Removed outdated files (`info.md`, the REST roadmap, an unused markdownlint config, the vendor register PDF). Renovate also updates the optional pre-commit hooks.
 - Renovate no longer bumps the `modbus-connection` / `tmodbus` / `pymodbus` dev pins. Home Assistant usually pins older releases than PyPI's newest, so the grouped Home Assistant PR would have stayed red and blocked the monthly Home Assistant updates. `tests/test_dependency_pins.py` flags the HA update that changes them.
