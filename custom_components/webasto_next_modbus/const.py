@@ -807,7 +807,7 @@ UNITE_CONTROL_REGISTERS: Final[tuple[RegisterDefinition, ...]] = ()
 # Phase switching (1 <-> 3 phase) via holding register 405. Undocumented in the
 # v1.00 Modbus spec but confirmed working on Unite FW 3.187 (community reports
 # in issue #37). Write value 1 = three-phase, 0 = single-phase; the active phase
-# count is read back from `number_of_phases` (404). Marked optional so it is
+# count is read back from `number_of_phases` (also 405). Marked optional so it is
 # harmless on firmwares that don't implement it.
 UNITE_PHASE_SWITCH_REGISTER: Final = RegisterDefinition(
     key="phase_switch",

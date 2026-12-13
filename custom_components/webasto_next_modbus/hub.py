@@ -319,17 +319,17 @@ class ModbusBridge:
     async def _async_life_bit_cycle(self) -> float:
         """Write the life bit once and return the interval until the next write."""
 
+        # Write first: the write is what keeps the wallbox out of fail-safe,
+        # and the read below has retries and backoff that would delay it past
+        # a short comTimeout when the wallbox answers slowly.
+        await self.async_write_register(get_register("send_keepalive"), 1)
+
         com_timeout: int | float | str | None = None
-        # A failed read must not keep the write below from happening: the
-        # write is what keeps the wallbox out of fail-safe.
         try:
             com_timeout = await self.async_read_register(get_register("failsafe_timeout_s"))
         except WebastoModbusError as err:
             _LOGGER.debug("Reading the fail-safe timeout failed, using the default: %s", err)
-        interval = life_bit_interval(com_timeout)
-
-        await self.async_write_register(get_register("send_keepalive"), 1)
-        return interval
+        return life_bit_interval(com_timeout)
 
     async def _async_wait_reachable(self, delay: float) -> None:
         """Sleep up to ``delay`` seconds, waking early on notify_reachable()."""
@@ -549,6 +549,22 @@ class ModbusBridge:
                         request.count,
                         detail,
                     )
+                for definition in request.registers:
+                    data[definition.key] = None
+                continue
+            except WebastoModbusError as err:
+                # A timeout or dropped link on an optional block (for example
+                # a firmware that does not answer the Unite phase register)
+                # must not fail the whole poll once core data was read. A
+                # real outage makes the next core block fail anyway.
+                optional_block = all(reg.optional for reg in request.registers)
+                if self._closed or not read_any or not optional_block:
+                    raise
+                _LOGGER.debug(
+                    "Optional register block @%s temporarily failed: %s",
+                    request.start_address,
+                    err,
+                )
                 for definition in request.registers:
                     data[definition.key] = None
                 continue

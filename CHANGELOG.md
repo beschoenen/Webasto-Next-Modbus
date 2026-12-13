@@ -5,6 +5,15 @@
 ### Fixed
 
 - **REST API login works on wallboxes that answer with HTTP 201.** Some firmware answers a successful login with `201 Created` instead of `200 OK`. The integration treated that as a failed login, so the REST API could not be set up ("Login failed with HTTP 201"). Every 2xx answer now counts as success.
+- **"Charge until full" and "Charge target" work without a phone.** With the optional notification device left empty, Home Assistant rejected the whole automation (`value should be a string ... device_id`). They now call the phone's notify action only when a phone is selected.
+- **The session blueprints are for the Webasto Next only.** "Charge until full", "Charge target" and "FastCharge / FullCharge" start and stop sessions, which the Unite does not support over Modbus. Their device picker now offers only Next wallboxes, and the description says why.
+- **Signing in again with the same REST password resumes REST updates.** After a rejected login (for example a temporary account lock), REST polling stops until the entry reloads. Reauthentication or saving the options without a change did not reload, so the REST entities stayed stale until a restart.
+- **Switches, numbers and selects no longer show a requested value forever.** When the wallbox accepted a write but did not apply it (for example free charging or the Unite phase switch), the entity kept showing the requested state. It now shows the reported state again after 90 seconds.
+- **No `connection_lost` on every setup retry.** If the wallbox was unreachable when Home Assistant started, every setup retry fired `connection_lost`, and `connection_restored` never followed. The triggers now fire only after the wallbox was reachable once.
+- **A malformed item in a REST answer no longer fails the whole REST update.** Items that are not objects (for example `null` while the web server starts) are skipped.
+- **The keep-alive is written before the fail-safe timeout is read.** A slow read could delay the write past a short fail-safe timeout, so the wallbox dropped to its fail-safe current.
+- **A timeout on an optional register no longer fails the whole poll.** On a firmware that does not answer an optional register (for example the Unite phase switch), all entities went unavailable although the core registers worked.
+- Blueprints "Event notifications" and "Solar surplus optimizer" now state the minimum Home Assistant version, like the others.
 
 ### Documentation
 
