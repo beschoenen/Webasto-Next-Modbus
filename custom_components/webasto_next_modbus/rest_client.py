@@ -17,8 +17,12 @@ import aiohttp
 from .const import (
     MODEL_NEXT,
     MODEL_UNITE,
+    UNITE_AUTHORIZATION_MODES,
     UNITE_LED_DIMMING_LEVELS,
+    UNITE_LOAD_MANAGEMENT_MODES,
+    UNITE_OPERATION_MODES,
     UNITE_RANDOMISED_DELAY_MAX,
+    UNITE_WRITABLE_FIELDS,
 )
 
 if TYPE_CHECKING:
@@ -111,6 +115,18 @@ class RestData:
     # Unite-only settings (served via /api/configuration-fields/)
     led_dimming_level: str | None = None
     randomised_delay: int | None = None
+    authorization_mode: str | None = None
+    operation_mode: str | None = None
+    off_peak_charging: bool | None = None
+    off_peak_weekends: bool | None = None
+    off_peak_interval: str | None = None
+    installation_current_limit: int | None = None
+    load_shedding_minimum_current: int | None = None
+    unbalanced_load_detection: bool | None = None
+    unbalanced_load_max_current: int | None = None
+    load_management_mode: str | None = None
+    wifi_hotspot_enabled: bool | None = None
+    continue_charging_after_power_loss: bool | None = None
 
 
 def _expect_list(result: Any, path: str) -> list[Any]:
@@ -451,6 +467,25 @@ class RestClient:
             ]
         )
 
+    async def set_unite_setting(self, field_key: str, value: str) -> None:
+        """Change one Unite setting (only those in ``UNITE_WRITABLE_FIELDS``).
+
+        The value is sent as a string in the wallbox's own representation
+        (for example ``"1"``, ``"true"`` or ``"True"``, depending on the field).
+
+        Raises:
+            ValueError: If the field may not be changed.
+            RestClientError: If called on a non-Unite model or the request fails.
+        """
+        if not self._is_unite:
+            msg = "Unite settings are only available on the Unite"
+            raise RestClientError(msg)
+        if field_key not in UNITE_WRITABLE_FIELDS:
+            msg = f"The setting {field_key!r} cannot be changed"
+            raise ValueError(msg)
+
+        await self._update_config([self._unite_update(field_key, value)])
+
     @staticmethod
     def _unite_update(field_key: str, value: str) -> dict[str, Any]:
         """Build a Unite configuration-update payload entry.
@@ -665,19 +700,73 @@ class RestClient:
         await self._post("/configuration-updates", json=updates)
 
     def _parse_unite_fields(self, fields: list[dict[str, Any]], values: dict[str, Any]) -> None:
-        """Parse the Unite's flat configuration fields into values dict."""
-        for field in fields:
-            key = field.get("fieldKey", "")
-            value = field.get("value")
+        """Parse the Unite's flat configuration fields into values dict.
 
-            if key == "ocppConfigurations.freeModeActive":
-                values["free_charging_enabled"] = self._parse_bool(value)
-            elif key == "ocppConfigurations.freeModeRfid":
-                values["free_charging_tag_id"] = value
-            elif key == "generalSettings.ledDimmingLevel":
-                values["led_dimming_level"] = value if value in UNITE_LED_DIMMING_LEVELS else None
-            elif key == "generalSettings.randomisedDelayMaximumDuration":
-                values["randomised_delay"] = self._safe_int(value)
+        The endpoint also returns secrets (Wi-Fi, hotspot and APN passwords,
+        the OCPP authorization key, the RFID list): only the fields below are
+        kept, so none of them reaches entities or diagnostics.
+        """
+        parsers: dict[str, tuple[str, Callable[[Any], Any]]] = {
+            "ocppConfigurations.freeModeActive": ("free_charging_enabled", self._parse_bool),
+            "ocppConfigurations.freeModeRfid": ("free_charging_tag_id", lambda v: v),
+            "generalSettings.ledDimmingLevel": (
+                "led_dimming_level",
+                lambda v: v if v in UNITE_LED_DIMMING_LEVELS else None,
+            ),
+            "generalSettings.randomisedDelayMaximumDuration": ("randomised_delay", self._safe_int),
+            "authorizationMode.mode": (
+                "authorization_mode",
+                lambda v: UNITE_AUTHORIZATION_MODES.get(str(v)),
+            ),
+            "installationSettings.operationMode": (
+                "operation_mode",
+                lambda v: UNITE_OPERATION_MODES.get(str(v)),
+            ),
+            "generalSettings.ecoCharge": ("off_peak_charging", self._parse_bool),
+            "generalSettings.ecoChargeWeekends": ("off_peak_weekends", self._parse_bool),
+            "generalSettings.ecoChargeInterval": ("off_peak_interval", self._parse_interval),
+            "installationSettings.currentLimiterValue": (
+                "installation_current_limit",
+                self._safe_int,
+            ),
+            "installationSettings.loadSheddingMinimumCurrent": (
+                "load_shedding_minimum_current",
+                self._safe_int,
+            ),
+            "installationSettings.unbalancedLoadDetection": (
+                "unbalanced_load_detection",
+                self._parse_bool,
+            ),
+            "installationSettings.unbalancedLoadDetectionMaxCurrent": (
+                "unbalanced_load_max_current",
+                self._safe_int,
+            ),
+            "dlmSettings.dlmMode": (
+                "load_management_mode",
+                lambda v: UNITE_LOAD_MANAGEMENT_MODES.get(str(v)),
+            ),
+            "wifiHotspotSettings.enable": ("wifi_hotspot_enabled", self._parse_bool),
+            "ocppConfigurations.continueChargingAfterPowerLoss": (
+                "continue_charging_after_power_loss",
+                self._parse_bool,
+            ),
+        }
+        for field in fields:
+            parser = parsers.get(field.get("fieldKey", ""))
+            if parser is not None:
+                name, parse = parser
+                values[name] = parse(field.get("value"))
+
+    @staticmethod
+    def _parse_interval(value: Any) -> str | None:
+        """Return the off-peak interval as sent, or None when it is not set.
+
+        The wallbox sends ``"-, -"`` when no interval is set; the format of a
+        set interval is not documented, so it is shown as is.
+        """
+        if not isinstance(value, str) or not any(char.isdigit() for char in value):
+            return None
+        return value.strip()
 
     @staticmethod
     def _parse_bool(value: Any) -> bool | None:

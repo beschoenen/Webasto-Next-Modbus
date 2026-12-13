@@ -22,14 +22,21 @@ Some niche entities start **disabled** and can be enabled on the device page: th
 
 | Platform | Next | Unite |
 | :--- | :--- | :--- |
-| Sensors | Comboard and powerboard firmware, plug cycles and error counter (diagnostic); signal voltages L1/L2/L3, active errors | |
-| Numbers | LED brightness (0–100 %) | Randomised start delay (0–1800 s) |
-| Selects | | LED dimming level |
-| Switches | Free charging | Free charging |
+| Sensors | Comboard and powerboard firmware, plug cycles and error counter (diagnostic); signal voltages L1/L2/L3, active errors | Off-peak interval and load management mode (diagnostic, disabled) |
+| Numbers | LED brightness (0–100 %) | Randomised start delay (0–1800 s); installation current limit (6–32 A); load shedding minimum current and unbalanced load maximum current (disabled) |
+| Selects | | Authorization mode; operation mode; LED dimming level |
+| Switches | Free charging | Free charging; off-peak charging; Wi-Fi hotspot; off-peak charging on weekends, unbalanced load detection and continue charging after power loss (disabled) |
 | Text | Free charging tag ID | Free charging tag ID |
 | Buttons | Restart wallbox | Restart wallbox |
 
 On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the integration does not read them yet.
+
+On the Unite, the REST numbers, selects and switches change settings of the wallbox. The wallbox checks the limits against each other and rejects a value that breaks them; Home Assistant then shows the error. Load management mode stays read-only, because leaving *Modbus TCP* can stop the Modbus control of this integration. The off-peak interval stays read-only, because the format of a set interval is not known.
+
+Be careful with *Authorization mode*:
+
+- With *Accept All RFID Cards* or *Autostart*, the wallbox charges without a card from your list, so turning free charging off does not keep others from charging.
+- With *OCPP Backend*, only the OCPP backend can start a session.
 
 ## Actions
 

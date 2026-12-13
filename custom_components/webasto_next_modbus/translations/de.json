@@ -226,6 +226,17 @@
         "state": {
           "ok": "Keine Fehler"
         }
+      },
+      "off_peak_interval": {
+        "name": "Niedertarif-Zeitraum"
+      },
+      "load_management_mode": {
+        "name": "Lastmanagement-Modus",
+        "state": {
+          "master_slave": "Master/Slave",
+          "modbus_tcp": "Modbus TCP",
+          "disabled": "Deaktiviert"
+        }
       }
     },
     "number": {
@@ -243,6 +254,15 @@
       },
       "randomised_delay": {
         "name": "Zufällige Startverzögerung"
+      },
+      "installation_current_limit": {
+        "name": "Installations-Stromgrenze"
+      },
+      "load_shedding_minimum_current": {
+        "name": "Mindeststrom bei Lastabwurf"
+      },
+      "unbalanced_load_max_current": {
+        "name": "Max. Strom bei Schieflast"
       }
     },
     "button": {
@@ -270,6 +290,21 @@
       },
       "phase_switch": {
         "name": "Dreiphasiges Laden"
+      },
+      "off_peak_charging": {
+        "name": "Niedertarif-Laden"
+      },
+      "off_peak_weekends": {
+        "name": "Niedertarif-Laden am Wochenende"
+      },
+      "unbalanced_load_detection": {
+        "name": "Schieflasterkennung"
+      },
+      "wifi_hotspot": {
+        "name": "WLAN-Hotspot"
+      },
+      "continue_charging_after_power_loss": {
+        "name": "Laden nach Stromausfall fortsetzen"
       }
     },
     "select": {
@@ -281,6 +316,23 @@
           "mid": "Mittel",
           "high": "Hoch",
           "time_based": "Zeitbasiert"
+        }
+      },
+      "authorization_mode": {
+        "name": "Autorisierungsmodus",
+        "state": {
+          "local_list": "Lokale RFID-Liste",
+          "accept_all": "Alle RFID-Karten akzeptieren",
+          "auto_start": "Autostart",
+          "ocpp_list": "OCPP-Backend"
+        }
+      },
+      "operation_mode": {
+        "name": "Betriebsmodus",
+        "state": {
+          "normal": "Normal",
+          "peak_off_peak": "Hochtarif / Niedertarif",
+          "tic": "TIC"
         }
       }
     }
@@ -367,6 +419,9 @@
     },
     "rest_update_failed": {
       "message": "Daten konnten nicht von der Weboberfläche der Wallbox gelesen werden: {error}"
+    },
+    "set_setting_failed": {
+      "message": "Die Einstellung der Wallbox konnte nicht geändert werden: {error}"
     }
   },
   "device_automation": {

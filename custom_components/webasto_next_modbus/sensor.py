@@ -15,7 +15,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from . import WebastoConfigEntry
-from .const import MODEL_NEXT, RegisterDefinition, get_sensor_registers
+from .const import (
+    MODEL_NEXT,
+    MODEL_UNITE,
+    UNITE_LOAD_MANAGEMENT_MODES,
+    RegisterDefinition,
+    get_sensor_registers,
+)
 from .coordinator import WebastoDataCoordinator
 from .entity import WebastoRegisterEntity, WebastoRestEntity
 from .hub import ModbusBridge
@@ -37,6 +43,8 @@ class RestSensorDefinition:
     entity_category: str | None = "diagnostic"
     translation_key: str | None = None
     entity_registry_enabled_default: bool = True
+    # Enum sensors: the possible states (also the translation state keys).
+    options: tuple[str, ...] | None = None
 
 
 REST_SENSORS: list[RestSensorDefinition] = [
@@ -96,6 +104,28 @@ REST_SENSORS: list[RestSensorDefinition] = [
 ]
 
 
+# Read-only settings of the Unite (from /api/configuration-fields/). The
+# settings Home Assistant may change are switches, numbers and selects.
+UNITE_REST_SENSORS: list[RestSensorDefinition] = [
+    RestSensorDefinition(
+        # Read-only: the format of a set interval is not known.
+        key="off_peak_interval",
+        value_fn=lambda d: d.off_peak_interval,
+        entity_registry_enabled_default=False,
+    ),
+    RestSensorDefinition(
+        # Read-only: leaving Modbus TCP can cut the Modbus control this
+        # integration relies on.
+        key="load_management_mode",
+        value_fn=lambda d: d.load_management_mode,
+        device_class="enum",
+        options=tuple(UNITE_LOAD_MANAGEMENT_MODES.values()),
+        translation_key="load_management_mode",
+        entity_registry_enabled_default=False,
+    ),
+]
+
+
 PARALLEL_UPDATES = 0
 
 
@@ -121,9 +151,13 @@ async def async_setup_entry(
         for definition in get_sensor_registers(runtime.model)
     ]
 
-    # The diagnostic REST sensors only exist on the Next; the Unite's REST API
-    # has no equivalent fields.
-    if (rest := runtime.rest_coordinator) is not None and runtime.model == MODEL_NEXT:
+    # The Next and the Unite serve different REST fields.
+    rest_definitions: list[RestSensorDefinition] = []
+    if runtime.model == MODEL_NEXT:
+        rest_definitions = REST_SENSORS
+    elif runtime.model == MODEL_UNITE:
+        rest_definitions = UNITE_REST_SENSORS
+    if (rest := runtime.rest_coordinator) is not None:
         entities.extend(
             WebastoRestSensor(
                 rest,
@@ -132,7 +166,7 @@ async def async_setup_entry(
                 runtime.device_name,
                 runtime.coordinator.device_model_name,
             )
-            for definition in REST_SENSORS
+            for definition in rest_definitions
         )
 
     async_add_entities(entities)
@@ -246,6 +280,8 @@ class WebastoRestSensor(WebastoRestEntity, SensorEntity):
         if definition.state_class:
             with suppress(ValueError):
                 self._attr_state_class = SensorStateClass(definition.state_class)
+        if definition.options:
+            self._attr_options = list(definition.options)
         if definition.unit:
             self._attr_native_unit_of_measurement = definition.unit
         if definition.entity_category:

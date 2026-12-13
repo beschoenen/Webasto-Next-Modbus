@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import dataclass
 
 from homeassistant.components.number import (
     NumberDeviceClass,
@@ -13,7 +15,13 @@ from homeassistant.components.number import (
     NumberMode,
     RestoreNumber,
 )
-from homeassistant.const import CONF_HOST, EntityCategory, UnitOfRatio, UnitOfTime
+from homeassistant.const import (
+    CONF_HOST,
+    EntityCategory,
+    UnitOfElectricCurrent,
+    UnitOfRatio,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -26,6 +34,8 @@ from .const import (
     MODEL_NEXT,
     MODEL_UNITE,
     SIGNAL_REGISTER_WRITTEN,
+    UNITE_CURRENT_LIMIT_MAX,
+    UNITE_CURRENT_LIMIT_MIN,
     UNITE_RANDOMISED_DELAY_MAX,
     RegisterDefinition,
     get_number_registers,
@@ -34,17 +44,60 @@ from .coordinator import WebastoDataCoordinator
 from .entity import (
     WebastoRegisterEntity,
     WebastoRestEntity,
+    WebastoUniteSettingEntity,
     pending_expired,
     pending_started,
 )
 from .hub import ModbusBridge, WebastoModbusError
-from .rest_client import RestClientError
+from .rest_client import RestClientError, RestData
 from .rest_coordinator import WebastoRestCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
 
 PARALLEL_UPDATES = 0
+
+
+@dataclass(frozen=True)
+class UniteSettingNumberDefinition:
+    """A current setting of the Unite (whole amperes)."""
+
+    key: str
+    field_key: str
+    value_fn: Callable[[RestData], int | None]
+    min_value: int
+    max_value: int
+    enabled_default: bool = True
+
+
+# The wallbox checks the limits against each other (for example, the load
+# shedding minimum may not exceed the installation limit) and rejects a write
+# that breaks them; Home Assistant then shows the error.
+UNITE_SETTING_NUMBERS: list[UniteSettingNumberDefinition] = [
+    UniteSettingNumberDefinition(
+        "installation_current_limit",
+        "installationSettings.currentLimiterValue",
+        lambda d: d.installation_current_limit,
+        UNITE_CURRENT_LIMIT_MIN,
+        UNITE_CURRENT_LIMIT_MAX,
+    ),
+    UniteSettingNumberDefinition(
+        "load_shedding_minimum_current",
+        "installationSettings.loadSheddingMinimumCurrent",
+        lambda d: d.load_shedding_minimum_current,
+        0,
+        UNITE_CURRENT_LIMIT_MAX,
+        enabled_default=False,
+    ),
+    UniteSettingNumberDefinition(
+        "unbalanced_load_max_current",
+        "installationSettings.unbalancedLoadDetectionMaxCurrent",
+        lambda d: d.unbalanced_load_max_current,
+        UNITE_CURRENT_LIMIT_MIN,
+        UNITE_CURRENT_LIMIT_MAX,
+        enabled_default=False,
+    ),
+]
 
 
 async def async_setup_entry(
@@ -80,6 +133,10 @@ async def async_setup_entry(
             entities.append(WebastoLedBrightness(rest, host, runtime.device_name, model_name))
         elif runtime.model == MODEL_UNITE:
             entities.append(WebastoRandomisedDelay(rest, host, runtime.device_name, model_name))
+            entities.extend(
+                WebastoUniteSettingNumber(rest, host, definition, runtime.device_name, model_name)
+                for definition in UNITE_SETTING_NUMBERS
+            )
 
     async_add_entities(entities)
 
@@ -437,3 +494,42 @@ class WebastoRandomisedDelay(WebastoRestEntity, NumberEntity):
             ) from err
 
         await self.coordinator.async_refresh_after_write()
+
+
+class WebastoUniteSettingNumber(WebastoUniteSettingEntity, NumberEntity):
+    """A current setting of the Unite, changed over REST."""
+
+    _attr_has_entity_name = True
+    _attr_mode = NumberMode.BOX
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
+    _attr_device_class = NumberDeviceClass.CURRENT
+
+    def __init__(
+        self,
+        coordinator: WebastoRestCoordinator,
+        host: str,
+        definition: UniteSettingNumberDefinition,
+        device_name: str,
+        model_name: str,
+    ) -> None:
+        self._attr_native_min_value = definition.min_value
+        self._attr_native_max_value = definition.max_value
+        super().__init__(
+            coordinator,
+            host,
+            definition.key,
+            definition.field_key,
+            definition.value_fn,
+            device_name,
+            model_name,
+            enabled_default=definition.enabled_default,
+        )
+
+    def _show(self, value: int | None) -> None:
+        self._attr_native_value = None if value is None else float(value)
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Write the new current to the wallbox."""
+        amperes = round(value)
+        await self._async_write(amperes, str(amperes))

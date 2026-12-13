@@ -102,6 +102,12 @@
       },
       "voltage_l3": {
         "default": "mdi:sine-wave"
+      },
+      "off_peak_interval": {
+        "default": "mdi:clock-time-four-outline"
+      },
+      "load_management_mode": {
+        "default": "mdi:transmission-tower"
       }
     },
     "number": {
@@ -119,6 +125,15 @@
       },
       "randomised_delay": {
         "default": "mdi:timer-sand"
+      },
+      "installation_current_limit": {
+        "default": "mdi:current-ac"
+      },
+      "load_shedding_minimum_current": {
+        "default": "mdi:current-ac"
+      },
+      "unbalanced_load_max_current": {
+        "default": "mdi:scale-unbalanced"
       }
     },
     "button": {
@@ -141,11 +156,32 @@
       },
       "phase_switch": {
         "default": "mdi:transmission-tower"
+      },
+      "off_peak_charging": {
+        "default": "mdi:weather-night"
+      },
+      "off_peak_weekends": {
+        "default": "mdi:calendar-weekend"
+      },
+      "unbalanced_load_detection": {
+        "default": "mdi:scale-unbalanced"
+      },
+      "wifi_hotspot": {
+        "default": "mdi:wifi"
+      },
+      "continue_charging_after_power_loss": {
+        "default": "mdi:power-plug-battery"
       }
     },
     "select": {
       "led_dimming": {
         "default": "mdi:brightness-6"
+      },
+      "authorization_mode": {
+        "default": "mdi:card-account-details"
+      },
+      "operation_mode": {
+        "default": "mdi:cog-outline"
       }
     }
   },

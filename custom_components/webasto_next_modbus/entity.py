@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from contextlib import suppress
 from typing import Any, Final
 
@@ -19,7 +20,7 @@ from .const import (
 )
 from .coordinator import WebastoDataCoordinator
 from .hub import ModbusBridge, WebastoModbusError
-from .rest_client import RestClient, RestData
+from .rest_client import RestClient, RestClientError, RestData
 from .rest_coordinator import WebastoRestCoordinator
 
 # How long an optimistic value is shown when the wallbox does not report it
@@ -152,3 +153,79 @@ class WebastoRestEntity(CoordinatorEntity[WebastoRestCoordinator]):
     def available(self) -> bool:
         """Available while the last REST poll succeeded and data exists."""
         return super().available and self.coordinator.data is not None
+
+
+class WebastoUniteSettingEntity(WebastoRestEntity):
+    """Base for a Unite setting that Home Assistant can change over REST.
+
+    Subclasses show a value with ``_show`` and call ``_async_write`` with the
+    Home Assistant value and the value in the wallbox's own representation.
+    The requested value is shown until the wallbox reports it, or until
+    ``PENDING_STATE_TIMEOUT`` passes when the wallbox does not apply it.
+    """
+
+    _attr_entity_category: EntityCategory | None = EntityCategory.CONFIG
+
+    def __init__(
+        self,
+        coordinator: WebastoRestCoordinator,
+        host: str,
+        key: str,
+        field_key: str,
+        value_fn: Callable[[RestData], Any],
+        device_name: str,
+        model_name: str,
+        *,
+        enabled_default: bool = True,
+    ) -> None:
+        super().__init__(coordinator, host, key, device_name, model_name)
+        self._field_key = field_key
+        self._value_fn = value_fn
+        self._attr_entity_registry_enabled_default = enabled_default
+        self._pending: Any = None
+        self._pending_since = 0.0
+        self._refresh_state()
+
+    def _show(self, value: Any) -> None:
+        """Set the entity's state attribute from a value (None is unknown)."""
+
+        raise NotImplementedError
+
+    def _refresh_state(self) -> None:
+        rest_data = self.rest_data
+        current = None if rest_data is None else self._value_fn(rest_data)
+        if self._pending is not None and (
+            current == self._pending or pending_expired(self._pending_since)
+        ):
+            self._pending = None
+        self._show(current if self._pending is None else self._pending)
+
+    def _handle_coordinator_update(self) -> None:
+        self._refresh_state()
+        super()._handle_coordinator_update()
+
+    async def _async_write(self, value: Any, api_value: str) -> None:
+        """Send a new value to the wallbox and re-read the settings."""
+
+        self._pending = value
+        self._pending_since = pending_started()
+        self._show(value)
+        if self.hass is not None:
+            self.async_write_ha_state()
+
+        try:
+            await self.rest_client.set_unite_setting(self._field_key, api_value)
+        except (RestClientError, ValueError) as err:
+            self._pending = None
+            self._refresh_state()
+            if self.hass is not None:
+                self.async_write_ha_state()
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="set_setting_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+
+        # Regular polling is throttled: re-fetch now so the UI shows the
+        # value the wallbox actually has.
+        await self.coordinator.async_refresh_after_write()

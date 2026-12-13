@@ -668,3 +668,153 @@ async def test_unite_number_of_phases_tracks_phase_switch_register() -> None:
     register = next(r for r in get_sensor_registers(MODEL_UNITE) if r.key == "number_of_phases")
     assert register.address == 405
     assert register.register_type == "holding"
+
+
+def _unite_setting_entity(platform: str, key: str, rest: _DummyRestCoordinator):
+    """Build the Unite setting entity ``key`` of ``platform`` on ``rest``."""
+
+    from custom_components.webasto_next_modbus import number, select, switch
+
+    if platform == "switch":
+        definition = next(d for d in switch.UNITE_SETTING_SWITCHES if d.key == key)
+        entity = switch.WebastoUniteSettingSwitch(
+            rest, "192.0.2.60", definition, DEVICE_NAME, "Unite"
+        )  # type: ignore[arg-type]
+    elif platform == "number":
+        definition = next(d for d in number.UNITE_SETTING_NUMBERS if d.key == key)
+        entity = number.WebastoUniteSettingNumber(
+            rest, "192.0.2.60", definition, DEVICE_NAME, "Unite"
+        )  # type: ignore[arg-type,assignment]
+    else:
+        definition = next(d for d in select.UNITE_SETTING_SELECTS if d.key == key)
+        entity = select.WebastoUniteSettingSelect(
+            rest, "192.0.2.60", definition, DEVICE_NAME, "Unite"
+        )  # type: ignore[arg-type,assignment]
+    entity.hass = MagicMock()
+    entity.async_write_ha_state = MagicMock()
+    return entity
+
+
+@pytest.mark.parametrize(
+    ("platform", "key", "attribute", "before", "action", "after", "field", "api_value"),
+    [
+        (
+            "switch",
+            "off_peak_charging",
+            "off_peak_charging",
+            False,
+            ("async_turn_on",),
+            True,
+            "generalSettings.ecoCharge",
+            "1",
+        ),
+        (
+            "switch",
+            "wifi_hotspot",
+            "wifi_hotspot_enabled",
+            True,
+            ("async_turn_off",),
+            False,
+            "wifiHotspotSettings.enable",
+            "false",
+        ),
+        (
+            "switch",
+            "continue_charging_after_power_loss",
+            "continue_charging_after_power_loss",
+            False,
+            ("async_turn_on",),
+            True,
+            "ocppConfigurations.continueChargingAfterPowerLoss",
+            "True",
+        ),
+        (
+            "number",
+            "installation_current_limit",
+            "installation_current_limit",
+            16,
+            ("async_set_native_value", 10.0),
+            10,
+            "installationSettings.currentLimiterValue",
+            "10",
+        ),
+        (
+            "select",
+            "authorization_mode",
+            "authorization_mode",
+            "local_list",
+            ("async_select_option", "auto_start"),
+            "auto_start",
+            "authorizationMode.mode",
+            "autoStart",
+        ),
+        (
+            "select",
+            "operation_mode",
+            "operation_mode",
+            "normal",
+            ("async_select_option", "peak_off_peak"),
+            "peak_off_peak",
+            "installationSettings.operationMode",
+            "2",
+        ),
+    ],
+)
+async def test_unite_setting_writes_wallbox_value(
+    platform, key, attribute, before, action, after, field, api_value
+) -> None:
+    """Each setting sends the wallbox's own value and keeps the confirmed state."""
+
+    rest = _DummyRestCoordinator(MagicMock(**{attribute: before}))
+    rest.client.set_unite_setting = AsyncMock()
+    entity = _unite_setting_entity(platform, key, rest)
+
+    async def _refresh() -> None:
+        rest.data = MagicMock(**{attribute: after})
+        entity._handle_coordinator_update()
+
+    rest.async_refresh_after_write.side_effect = _refresh
+
+    await getattr(entity, action[0])(*action[1:])
+
+    rest.client.set_unite_setting.assert_awaited_once_with(field, api_value)
+    assert entity._pending is None
+    state = {"switch": "is_on", "number": "native_value", "select": "current_option"}[platform]
+    assert getattr(entity, state) == after
+
+
+async def test_unite_setting_failed_write_shows_real_state() -> None:
+    """A rejected write raises a translated error and shows the wallbox's value."""
+
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.webasto_next_modbus.rest_client import RestClientError
+
+    rest = _DummyRestCoordinator(MagicMock(authorization_mode="local_list"))
+    rest.client.set_unite_setting = AsyncMock(side_effect=RestClientError("HTTP 400"))
+    entity = _unite_setting_entity("select", "authorization_mode", rest)
+
+    with pytest.raises(HomeAssistantError) as err:
+        await entity.async_select_option("accept_all")
+
+    assert err.value.translation_key == "set_setting_failed"
+    assert entity.current_option == "local_list"
+    rest.async_refresh_after_write.assert_not_awaited()
+
+
+async def test_unite_setting_not_applied_returns_to_real_state() -> None:
+    """A write the wallbox accepts but ignores stops showing after the timeout."""
+
+    from custom_components.webasto_next_modbus import entity as entity_module
+
+    rest = _DummyRestCoordinator(MagicMock(off_peak_charging=False))
+    rest.client.set_unite_setting = AsyncMock()
+    entity = _unite_setting_entity("switch", "off_peak_charging", rest)
+
+    await entity.async_turn_on()
+    entity._handle_coordinator_update()
+    assert entity.is_on is True  # still waiting for the wallbox
+
+    entity._pending_since -= entity_module.PENDING_STATE_TIMEOUT + 1
+    entity._handle_coordinator_update()
+    assert entity.is_on is False
