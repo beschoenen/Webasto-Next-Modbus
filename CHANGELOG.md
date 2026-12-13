@@ -14,6 +14,14 @@
 - **A timeout on an optional register no longer fails the whole poll.** On a firmware that does not answer an optional register (for example the Unite phase switch), all entities went unavailable although the core registers worked.
 - Blueprints "Event notifications" and "Solar surplus optimizer" now state the minimum Home Assistant version, like the others.
 
+### Documentation
+
+- **New [`docs/rest-api-unite.md`](docs/rest-api-unite.md)** lists the 133 REST configuration fields of a Unite, with their allowed values and notes on authorization mode, off-peak charging, installation limits and the Wi-Fi hotspot ([#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)).
+
+### Development
+
+- **New `scripts/rest_dump.py`** reads the REST API of a Next or Unite (one login, only `GET` requests) and writes a JSON file with passwords, keys, RFID tags and addresses hidden. See [`docs/rest-api-reverse-engineering.md`](docs/rest-api-reverse-engineering.md).
+
 ## [2.0.2] - 2026-12-13 - REST login on newer Unite firmware
 
 ### Fixed
