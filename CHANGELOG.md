@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Unite keep-alive margin**: the Unite now gets the keep-alive every `comTimeout / 4` (was `/ 2`), and every 5 s when the timeout cannot be read (was 30 s, longer than the Unite's 20 s default). This is the interval evcc uses for the same wallbox, and it leaves more time before the wallbox falls into fail-safe.
 - **REST API login works on wallboxes that answer with HTTP 201.** Some firmware answers a successful login with `201 Created` instead of `200 OK`. The integration treated that as a failed login, so the REST API could not be set up ("Login failed with HTTP 201"). Every 2xx answer now counts as success.
 - **"Charge until full" and "Charge target" work without a phone.** With the optional notification device left empty, Home Assistant rejected the whole automation (`value should be a string ... device_id`). They now call the phone's notify action only when a phone is selected.
 - **The session blueprints are for the Webasto Next only.** "Charge until full", "Charge target" and "FastCharge / FullCharge" start and stop sessions, which the Unite does not support over Modbus. Their device picker now offers only Next wallboxes, and the description says why.
