@@ -532,6 +532,34 @@ async def test_free_charging_switch_does_not_revert_to_stale_value() -> None:
     assert switch.is_on is True
 
 
+async def test_free_charging_switch_shows_real_state_when_write_is_not_applied() -> None:
+    """The wallbox accepted the write but kept free charging on: show "on" again."""
+
+    from custom_components.webasto_next_modbus import entity as entity_module
+    from custom_components.webasto_next_modbus.switch import WebastoFreeChargingSwitch
+
+    rest = _DummyRestCoordinator(MagicMock(free_charging_enabled=True))
+    rest.client.set_free_charging = AsyncMock()
+
+    switch = WebastoFreeChargingSwitch(rest, "192.0.2.51", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+
+    with patch.object(entity_module.time, "monotonic", return_value=1000.0):
+        await switch.async_turn_off()
+        switch._handle_coordinator_update()
+    assert switch.is_on is False  # optimistic, still within the timeout
+
+    with patch.object(
+        entity_module.time,
+        "monotonic",
+        return_value=1000.0 + entity_module.PENDING_STATE_TIMEOUT + 1,
+    ):
+        switch._handle_coordinator_update()
+    assert switch.is_on is True
+    assert switch._pending_state is None
+
+
 async def test_phase_switch_writes_and_reads_back(coordinator_fixture) -> None:
     """The Unite phase switch writes register 405 and reflects number_of_phases."""
 
