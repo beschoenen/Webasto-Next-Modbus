@@ -17,6 +17,7 @@
 - **The keep-alive is written before the fail-safe timeout is read.** A slow read could delay the write past a short fail-safe timeout, so the wallbox dropped to its fail-safe current.
 - **A timeout on an optional register no longer fails the whole poll.** On a firmware that does not answer an optional register (for example the Unite phase switch), all entities went unavailable although the core registers worked.
 - Blueprints "Event notifications" and "Solar surplus optimizer" now state the minimum Home Assistant version, like the others.
+- **Unite keep-alive margin**: the Unite now gets the keep-alive every `comTimeout / 4` (was `/ 2`), and every 5 s when the timeout cannot be read (was 30 s, longer than the Unite's 20 s default). This is the interval evcc uses for the same wallbox, and it leaves more time before the wallbox falls into fail-safe.
 
 ### Documentation
 

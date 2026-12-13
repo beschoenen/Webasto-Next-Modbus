@@ -18,9 +18,14 @@ from modbus_connection import (
 )
 
 from custom_components.webasto_next_modbus import hub as hub_module
-from custom_components.webasto_next_modbus.const import RegisterDefinition, get_register
+from custom_components.webasto_next_modbus.const import (
+    MODEL_UNITE,
+    RegisterDefinition,
+    get_register,
+)
 from custom_components.webasto_next_modbus.hub import (
     LIFE_BIT_DEFAULT_COM_TIMEOUT,
+    LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE,
     LIFE_BIT_MAX_INTERVAL,
     LIFE_BIT_MIN_INTERVAL,
     READ_ATTEMPTS,
@@ -316,6 +321,41 @@ async def test_life_bit_write_happens_even_if_reads_fail() -> None:
 )
 def test_life_bit_interval_is_half_the_com_timeout(com_timeout: object, expected: float) -> None:
     assert life_bit_interval(com_timeout) == expected
+
+
+@pytest.mark.parametrize(
+    ("com_timeout", "expected"),
+    [
+        (60, 15.0),
+        (20, 5.0),
+        (6, LIFE_BIT_MIN_INTERVAL),
+        (600, LIFE_BIT_MAX_INTERVAL),
+        (0, LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE / 4),
+        (None, LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE / 4),
+    ],
+)
+def test_unite_life_bit_interval_is_a_quarter_of_the_com_timeout(
+    com_timeout: object, expected: float
+) -> None:
+    """The Unite gets the margin evcc's Vestel driver uses (comTimeout/4, 20 s default)."""
+
+    assert life_bit_interval(com_timeout, MODEL_UNITE) == expected
+
+
+async def test_unite_bridge_uses_unite_keep_alive_interval() -> None:
+    """The bridge passes its model on, so a Unite without a 2002 read writes every 5 s."""
+
+    async def _reads_fail(kind: str, address: int, _count: int) -> list[int] | None:
+        if kind == "write":
+            return None
+        raise ModbusTimeoutError(f"read @{address} timed out")
+
+    unit = ScriptedUnit(_reads_fail)
+    bridge = ModbusBridge(
+        unit, host="wallbox", port=502, unit_id=255, registers=(CORE,), model=MODEL_UNITE
+    )
+
+    assert await bridge._async_life_bit_cycle() == 5.0
 
 
 async def test_life_bit_cycle_writes_one_and_returns_interval() -> None:
