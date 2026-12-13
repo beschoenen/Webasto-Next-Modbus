@@ -86,7 +86,10 @@ Picking the **Unite** model in the config flow switches to a corrected register 
 - `energy_total_kwh` is decoded as a 32-bit value across registers `1036`+`1037` in **0.1 kWh** units.
 - `charged_energy_wh` (`1502`) is a `uint32` on the Unite.
 - `charge_point_state` (`1000`) uses the Unite's 9-state enum.
-- Next-only registers (session user id `1600`, smart-vehicle-detected `1620`, start/stop-session command `5006`) are not read on the Unite.
+- Next-only registers (smart-vehicle-detected `1620`, start/stop-session command `5006`) are not read on the Unite.
+- The session RFID tag is input register `1516` (15 registers) on the Unite, not `1600`. It needs firmware 3.156 or newer, so it is optional.
+- The Unite's serial number (input `100`, 25 registers) and firmware version (input `230`, 50 registers) are read once, after the first successful poll, and pushed to the device registry. Three tries, then the integration stops asking.
+- The Unite's text registers hold one UTF-16BE character per register (encoding `utf-16-be`), as evcc's Vestel driver reads them.
 - Unite-only optional registers: per-phase voltage `1014`/`1016`/`1018` (volts), chargepoint power `400`, installed phase count `404`, and the active phase mode at `405` — written by the "Three-phase charging" switch (`0` = single-phase, `1` = three-phase) and read back from the same register. Register `405` is undocumented in the vendor spec; phase switching has been confirmed on firmware 3.187 (#37) and the switch carries `_attr_assumed_state = True` because behaviour on other Unite firmwares is unverified.
 
 ## Software components

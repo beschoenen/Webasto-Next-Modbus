@@ -14,7 +14,7 @@ Everything the integration creates, what each action does and how often data is 
 | Binary sensors | Connected (stays available while the wallbox is offline, useful in automations), Charging |
 | Switches | Three-phase charging (Unite only, see [limitations](support.md#known-limitations)) |
 
-The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It has no session RFID tag or smart-vehicle detection.
+The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It reports the session RFID tag from firmware 3.156 on. It has no smart-vehicle detection.
 
 Some niche entities start **disabled** and can be enabled on the device page: the EVSE, cable and EV current-limit diagnostics, session start and end time, the RFID tag of the last session and the *Send keep-alive* button. A fault code or state the vendor has not documented shows as *unknown*.
 
@@ -29,7 +29,7 @@ Some niche entities start **disabled** and can be enabled on the device page: th
 | Text | Free charging tag ID | Free charging tag ID |
 | Buttons | Restart wallbox | Restart wallbox |
 
-On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the integration does not read them yet.
+On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the serial number and the firmware version appear on the device page. They are read over Modbus once, after the first successful poll.
 
 ## Actions
 

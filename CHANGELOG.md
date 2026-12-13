@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Unite session RFID and identity over Modbus.** The *User ID* sensor (disabled by default) now shows the RFID tag of the session on the Unite, read from input register 1516 (firmware 3.156 or newer). The serial number and firmware version appear on the device page; they are read once after the first successful poll. The registers and their UTF-16BE text decoding are the ones evcc uses for the same wallbox.
+
 ## [2.0.2] - 2026-12-13 - REST login on newer Unite firmware
 
 ### Fixed

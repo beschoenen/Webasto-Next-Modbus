@@ -688,8 +688,17 @@ CONTROL_REGISTERS: Final[tuple[RegisterDefinition, ...]] = (
 #     not been verified on all firmwares.
 # --------------------------------------------------------------------------- #
 
-_UNITE_SENSOR_SKIP: Final = frozenset({"session_user_id", "smart_vehicle_detected"})
+_UNITE_SENSOR_SKIP: Final = frozenset({"smart_vehicle_detected"})
 _UNITE_SENSOR_OVERRIDES: Final[dict[str, dict[str, object]]] = {
+    # The RFID card of the session: input registers 1516-1530 on the Unite,
+    # one UTF-16BE character per register (firmware 3.156 or newer, so
+    # optional). Same register and decoding as evcc's Vestel driver.
+    "session_user_id": {
+        "address": 1516,
+        "count": 15,
+        "encoding": "utf-16-be",
+        "optional": True,
+    },
     "charge_point_state": {"options": UNITE_CHARGE_POINT_STATE_MAP},
     # The Unite has no documented fault-code enum, so it surfaces the raw
     # numeric code. Drop the "enum" device class so Home Assistant does not
@@ -792,6 +801,26 @@ def _build_unite_sensor_registers() -> tuple[RegisterDefinition, ...]:
 
 UNITE_SENSOR_REGISTERS: Final[tuple[RegisterDefinition, ...]] = _build_unite_sensor_registers()
 
+
+def _unite_identity_register(key: str, address: int, count: int) -> RegisterDefinition:
+    return RegisterDefinition(
+        key=key,
+        name=key,
+        address=address,
+        count=count,
+        register_type="input",
+        data_type="string",
+        entity="diagnostic",
+        encoding="utf-16-be",
+        optional=True,
+    )
+
+
+# Identity of the Unite, read once and shown on the device page (not polled).
+# One UTF-16BE character per register, as in evcc's Vestel driver.
+UNITE_SERIAL_NUMBER_REGISTER: Final = _unite_identity_register("serial_number", 100, 25)
+UNITE_FIRMWARE_REGISTER: Final = _unite_identity_register("firmware_version", 230, 50)
+
 # Failsafe (2000/2002) and the charging-current limit (5004) are holding
 # registers on the Unite too, so the number entities are unchanged.
 UNITE_NUMBER_REGISTERS: Final[tuple[RegisterDefinition, ...]] = NUMBER_REGISTERS
@@ -885,6 +914,14 @@ def get_switch_registers(model: str | None = None) -> tuple[RegisterDefinition, 
     """Return the Modbus switch register definitions for the given model."""
 
     return _SWITCH_REGISTERS_BY_MODEL[normalize_model(model)]
+
+
+def get_identity_registers(model: str | None = None) -> tuple[RegisterDefinition, ...]:
+    """Return the identity registers read once for the device page."""
+
+    if normalize_model(model) == MODEL_UNITE:
+        return (UNITE_SERIAL_NUMBER_REGISTER, UNITE_FIRMWARE_REGISTER)
+    return ()
 
 
 def get_control_registers(model: str | None = None) -> tuple[RegisterDefinition, ...]:

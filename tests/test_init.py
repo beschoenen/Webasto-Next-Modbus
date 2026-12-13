@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
+from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -417,3 +418,80 @@ async def test_only_stale_devices_can_be_removed(
 
     assert not await async_remove_config_entry_device(hass, loaded_entry, current)
     assert await async_remove_config_entry_device(hass, loaded_entry, stale)
+
+
+async def test_unite_identity_and_session_rfid(hass: HomeAssistant) -> None:
+    """The Unite's serial number and firmware reach the device page; the RFID is a sensor.
+
+    The text registers hold one UTF-16BE character per register, as on the
+    real wallbox (and as evcc's Vestel driver reads them).
+    """
+
+    from homeassistant.helpers import device_registry as dr
+
+    from virtual_wallbox.simulator import Scenario, register_virtual_wallbox
+
+    scenario = Scenario(
+        unit_id=HA_UNIT_ID,
+        model=MODEL_UNITE,
+        values={
+            "charge_point_state": 0,
+            "serial_number": "SN-0001",
+            "firmware_version": "v3.187.42",
+            "session_user_id": "04A1B2C3",
+        },
+    )
+    with register_virtual_wallbox(host=HA_HOST, port=HA_PORT, scenario=scenario) as state:
+        # Two characters, two registers: not packed two per register.
+        assert state.read_block("input", 230, 3) == [ord("v"), ord("3"), ord(".")]
+
+        entry = make_config_entry(model=MODEL_UNITE)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        assert len(devices) == 1
+        assert devices[0].serial_number == "SN-0001"
+        assert devices[0].sw_version == "v3.187.42"
+
+        assert entry.runtime_data.coordinator.data["session_user_id"] == "04A1B2C3"
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+async def test_identity_read_failure_is_retried_then_given_up(hass: HomeAssistant) -> None:
+    """A Unite that does not answer the identity registers is asked three times only."""
+
+    from custom_components.webasto_next_modbus.coordinator import WebastoDataCoordinator
+    from custom_components.webasto_next_modbus.hub import WebastoModbusError
+
+    bridge = AsyncMock()
+    bridge.async_read_data.return_value = {}
+    bridge.notify_reachable = lambda: None
+    bridge.async_read_register.side_effect = WebastoModbusError("illegal address")
+    coordinator = WebastoDataCoordinator(
+        hass, "entry", bridge, timedelta(seconds=10), "slug", model=MODEL_UNITE
+    )
+
+    for _ in range(5):
+        await coordinator._async_update_data()
+
+    # Two identity registers per attempt, three attempts.
+    assert bridge.async_read_register.await_count == 6
+
+
+async def test_next_reads_no_identity_registers(hass: HomeAssistant) -> None:
+    from custom_components.webasto_next_modbus.coordinator import WebastoDataCoordinator
+
+    bridge = AsyncMock()
+    bridge.async_read_data.return_value = {}
+    bridge.notify_reachable = lambda: None
+    coordinator = WebastoDataCoordinator(
+        hass, "entry", bridge, timedelta(seconds=10), "slug", model=MODEL_NEXT
+    )
+
+    await coordinator._async_update_data()
+
+    bridge.async_read_register.assert_not_awaited()
