@@ -19,6 +19,9 @@
 - **A timeout on an optional register no longer fails the whole poll.** On a firmware that does not answer an optional register (for example the Unite phase switch), all entities went unavailable although the core registers worked.
 - Blueprints "Event notifications" and "Solar surplus optimizer" now state the minimum Home Assistant version, like the others.
 - **Unite keep-alive margin**: the Unite now gets the keep-alive every `comTimeout / 4` (was `/ 2`), and every 5 s when the timeout cannot be read (was 30 s, longer than the Unite's 20 s default). This is the interval evcc uses for the same wallbox, and it leaves more time before the wallbox falls into fail-safe.
+- **Connection repair issue while setup is retrying.** A wallbox that was offline when Home Assistant started never got the repair issue: every setup retry has a new coordinator, which started counting failed polls at 0 again. The count now survives the retries and is cleared on a successful poll, on unload and on removal.
+- **`set_failsafe` no longer leaves a half-applied change.** The current (register 2000) and the timeout (2002) cannot be written in one request. When the timeout write fails, the integration now puts the old current back before it reports the error.
+- **`set_led_brightness` on a Unite** now says that the Unite has no LED brightness (use the LED dimming level), instead of reporting a failed write.
 
 ### Documentation
 

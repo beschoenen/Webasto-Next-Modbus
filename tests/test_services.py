@@ -18,11 +18,13 @@ from custom_components.webasto_next_modbus import (
     _async_service_send_keepalive,
     _async_service_set_current,
     _async_service_set_failsafe,
+    _async_service_set_led_brightness,
     _async_service_start_session,
     _async_service_stop_session,
     _resolve_runtime,
 )
 from custom_components.webasto_next_modbus.const import (
+    MODEL_UNITE,
     SESSION_COMMAND_START_VALUE,
     SESSION_COMMAND_STOP_VALUE,
     SIGNAL_REGISTER_WRITTEN,
@@ -72,6 +74,7 @@ def _make_runtime(variant: str = VARIANT_22_KW) -> RuntimeData:
     bridge.async_send_session_command = AsyncMock()  # type: ignore[attr-defined]
     coordinator = cast(WebastoDataCoordinator, SimpleNamespace())
     coordinator.async_request_refresh = AsyncMock()  # type: ignore[attr-defined]
+    coordinator.data = {}  # type: ignore[misc]
     return RuntimeData(
         bridge=bridge,
         coordinator=coordinator,
@@ -329,3 +332,92 @@ async def test_service_write_errors_surface_as_homeassistant_error(dispatcher_st
     with pytest.raises(HomeAssistantError):
         await _async_service_set_current(call)
     dispatcher_stub.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_service_set_failsafe_restores_current_when_timeout_write_fails(
+    dispatcher_stub,
+) -> None:
+    """A failed timeout write must not leave the new current with the old timeout."""
+
+    runtime = _make_runtime()
+    runtime.coordinator.data = {"failsafe_current_a": 6}  # type: ignore[misc]
+    current_register = get_register("failsafe_current_a")
+    timeout_register = get_register("failsafe_timeout_s")
+
+    async def _write(register, value):
+        if register.key == timeout_register.key:
+            raise WebastoModbusError("timeout write failed")
+
+    runtime.bridge.async_write_register.side_effect = _write  # type: ignore[attr-defined]
+    call = _make_call({"amps": 10, "timeout_s": 90}, hass=_make_hass({"entry": runtime}))
+
+    with pytest.raises(HomeAssistantError):
+        await _async_service_set_failsafe(call)
+
+    writes = [
+        (c.args[0].key, c.args[1])
+        for c in runtime.bridge.async_write_register.await_args_list  # type: ignore[attr-defined]
+    ]
+    assert writes == [
+        (current_register.key, 10),
+        (timeout_register.key, 90),
+        (current_register.key, 6),
+    ]
+    runtime.coordinator.async_request_refresh.assert_not_awaited()  # type: ignore[attr-defined]
+
+
+@pytest.mark.asyncio
+async def test_service_set_failsafe_without_known_current_does_not_restore(
+    dispatcher_stub,
+) -> None:
+    """With no earlier value to go back to, only the timeout error is raised."""
+
+    runtime = _make_runtime()
+    runtime.bridge.async_write_register.side_effect = [  # type: ignore[attr-defined]
+        None,
+        WebastoModbusError("timeout write failed"),
+    ]
+    call = _make_call({"amps": 10, "timeout_s": 90}, hass=_make_hass({"entry": runtime}))
+
+    with pytest.raises(HomeAssistantError):
+        await _async_service_set_failsafe(call)
+
+    assert runtime.bridge.async_write_register.await_count == 2  # type: ignore[attr-defined]
+
+
+@pytest.mark.asyncio
+async def test_service_set_failsafe_failed_restore_still_raises_timeout_error(
+    dispatcher_stub,
+) -> None:
+    runtime = _make_runtime()
+    runtime.coordinator.data = {"failsafe_current_a": 6}  # type: ignore[misc]
+    runtime.bridge.async_write_register.side_effect = [  # type: ignore[attr-defined]
+        None,
+        WebastoModbusError("timeout write failed"),
+        WebastoModbusError("restore failed"),
+    ]
+    call = _make_call({"amps": 10, "timeout_s": 90}, hass=_make_hass({"entry": runtime}))
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _async_service_set_failsafe(call)
+
+    # The error raised is the one of the timeout write, not of the restore.
+    assert str(err.value.__cause__) == "timeout write failed"
+
+
+@pytest.mark.asyncio
+async def test_service_set_led_brightness_is_not_supported_on_unite() -> None:
+    """The Unite has no brightness: a validation error, and nothing is sent."""
+
+    runtime = _make_runtime()
+    runtime.model = MODEL_UNITE
+    rest = SimpleNamespace(client=SimpleNamespace(set_led_brightness=AsyncMock()))
+    runtime.rest_coordinator = rest  # type: ignore[assignment]
+    call = _make_call({"brightness": 50}, hass=_make_hass({"entry": runtime}))
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _async_service_set_led_brightness(call)
+
+    assert err.value.translation_key == "led_brightness_unsupported"
+    rest.client.set_led_brightness.assert_not_awaited()

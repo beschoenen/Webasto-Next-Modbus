@@ -422,6 +422,9 @@
     },
     "set_setting_failed": {
       "message": "Die Einstellung der Wallbox konnte nicht geändert werden: {error}"
+    },
+    "led_brightness_unsupported": {
+      "message": "Die Unite hat keine LED-Helligkeit. Verwende stattdessen die LED-Dimmstufe."
     }
   },
   "device_automation": {
