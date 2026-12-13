@@ -1,10 +1,14 @@
 ---
 blueprint:
-  name: Webasto Next / Unite – Charge Until Full (Auto-Stop)
+  name: Webasto Next – Charge Until Full (Auto-Stop)
   description: >-
     Automatically stops the charging session when the power drops below a
     threshold for a set duration, indicating the battery is full.
     Inspired by the work of @cdrfun.
+
+
+    Webasto Next only: the Unite has no start/stop session command over
+    Modbus.
   domain: automation
   # device_attr(..., 'config_entry_id') needs 2026.8; 2026.9 is the
   # integration's minimum.
@@ -12,11 +16,13 @@ blueprint:
     min_version: 2026.9.0
   input:
     webasto_device:
-      name: Webasto Next / Unite wallbox
+      name: Webasto Next wallbox
       description: The wallbox device to control.
       selector:
         device:
-          integration: webasto_next_modbus
+          filter:
+            - integration: webasto_next_modbus
+              model: Next
           entity:
             domain: sensor
             device_class: power
@@ -78,8 +84,10 @@ actions:
   - choose:
       - conditions: "{{ notify_device != [] }}"
         sequence:
-          - domain: mobile_app
-            type: notify
-            device_id: !input notify_device
-            message: >-
-              Charging finished (power dropped below threshold).
+          # A device action would be validated with the empty default and
+          # make the whole automation invalid.
+          - action: >-
+              notify.mobile_app_{{ device_attr(notify_device, 'name') | slugify }}
+            data:
+              message: >-
+                Charging finished (power dropped below threshold).

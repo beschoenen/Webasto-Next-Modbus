@@ -1,10 +1,13 @@
 ---
 blueprint:
-  name: Webasto Next / Unite – FastCharge/FullCharge control
+  name: Webasto Next – FastCharge/FullCharge control
   description: >-
-    Starts or stops a charging session on the Webasto Next / Ampure Unite
-    wallbox based on two helpers (e.g. input booleans). Inspired by the work
-    of @cdrfun.
+    Starts or stops a charging session on the Webasto Next wallbox based on
+    two helpers (e.g. input booleans). Inspired by the work of @cdrfun.
+
+
+    Webasto Next only: the Unite has no start/stop session command over
+    Modbus.
   domain: automation
   # device_attr(..., 'config_entry_id') needs 2026.8; 2026.9 is the
   # integration's minimum.
@@ -12,11 +15,13 @@ blueprint:
     min_version: 2026.9.0
   input:
     webasto_device:
-      name: Webasto Next / Unite wallbox
+      name: Webasto Next wallbox
       description: The wallbox device to control.
       selector:
         device:
-          integration: webasto_next_modbus
+          filter:
+            - integration: webasto_next_modbus
+              model: Next
     fastcharge_helper:
       name: FastCharge helper (start)
       description: Input boolean (or helper) that starts a session when switched on.
