@@ -422,6 +422,9 @@
     },
     "set_setting_failed": {
       "message": "Failed to change the wallbox setting: {error}"
+    },
+    "led_brightness_unsupported": {
+      "message": "The Unite has no LED brightness. Use the LED dimming level instead."
     }
   },
   "device_automation": {

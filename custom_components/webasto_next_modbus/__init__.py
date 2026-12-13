@@ -44,6 +44,7 @@ from .const import (
     MIN_CHARGING_CURRENT,
     MIN_SCAN_INTERVAL,
     MODEL_NEXT,
+    MODEL_UNITE,
     SERVICE_RESTART_WALLBOX,
     SERVICE_SEND_KEEPALIVE,
     SERVICE_SET_CURRENT,
@@ -62,7 +63,7 @@ from .const import (
     legacy_device_slug,
     normalize_model,
 )
-from .coordinator import WebastoDataCoordinator, connection_issue_id
+from .coordinator import WebastoDataCoordinator, clear_failure_count, connection_issue_id
 from .device_trigger import TRIGGER_KEEPALIVE_SENT, async_fire_device_trigger
 from .hub import ModbusBridge, WebastoModbusError
 from .rest_client import RestClientError
@@ -336,6 +337,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> 
     # Nothing polls an unloaded entry any more, so its connection issue could
     # never clear itself; a reload recreates it if the problem persists.
     ir.async_delete_issue(hass, DOMAIN, connection_issue_id(entry.entry_id))
+    clear_failure_count(hass, entry.entry_id)
 
     _LOGGER.info("Config entry %s unloaded successfully", entry.entry_id)
     return unload_ok
@@ -345,6 +347,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Clean up when a config entry is deleted."""
 
     ir.async_delete_issue(hass, DOMAIN, connection_issue_id(entry.entry_id))
+    clear_failure_count(hass, entry.entry_id)
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> None:
@@ -501,9 +504,29 @@ async def _async_service_set_failsafe(call: ServiceCall) -> None:
 
     runtime = _resolve_runtime(call.hass, call)
     amps = min(int(call.data["amps"]), runtime.max_current)
+    data = runtime.coordinator.data if isinstance(runtime.coordinator.data, dict) else {}
+    previous_amps = data.get("failsafe_current_a")
     await _async_write(call.hass, runtime, "failsafe_current_a", amps)
     if "timeout_s" in call.data:
-        await _async_write(call.hass, runtime, "failsafe_timeout_s", int(call.data["timeout_s"]))
+        try:
+            await _async_write(
+                call.hass, runtime, "failsafe_timeout_s", int(call.data["timeout_s"])
+            )
+        except HomeAssistantError:
+            # Registers 2000 and 2002 can't be written in one request. Put the
+            # old current back, so a failed call does not leave the new current
+            # with the old timeout. Best effort: the timeout error is raised
+            # either way.
+            if isinstance(previous_amps, (int, float)) and int(previous_amps) != amps:
+                try:
+                    await _async_write(call.hass, runtime, "failsafe_current_a", int(previous_amps))
+                except HomeAssistantError as err:
+                    # Log the Modbus error: the HomeAssistantError text is a
+                    # translation key until Home Assistant renders it.
+                    _LOGGER.warning(
+                        "Restoring the fail-safe current failed: %s", err.__cause__ or err
+                    )
+            raise
     await runtime.coordinator.async_request_refresh()
 
 
@@ -560,6 +583,11 @@ async def _async_service_set_led_brightness(call: ServiceCall) -> None:
 
     runtime = _resolve_runtime(call.hass, call)
     rest = _require_rest(runtime)
+    if runtime.model == MODEL_UNITE:
+        # The Unite has no 0-100 brightness, only the LED dimming level select.
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="led_brightness_unsupported"
+        )
     try:
         await rest.client.set_led_brightness(int(call.data["brightness"]))
     except RestClientError as err:
