@@ -267,6 +267,25 @@ async def test_optional_block_pruned_only_when_unsupported(error: Exception, pru
     assert (OPTIONAL.address in remaining) is not pruned
 
 
+@pytest.mark.parametrize("error", [OSError("connection reset"), ModbusTimeoutError()])
+async def test_optional_block_transport_error_keeps_core_data(error: Exception) -> None:
+    """A timeout on an optional block must not fail the poll after core data was read."""
+
+    async def _optional_times_out(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address:
+            raise error
+        return [1] * count
+
+    bridge = _bridge(ScriptedUnit(_optional_times_out), CORE, OPTIONAL)
+
+    data = await bridge.async_read_data()
+
+    assert data[CORE.key] == 1
+    assert data[OPTIONAL.key] is None
+    # Not pruned: the next poll tries the block again.
+    assert OPTIONAL.address in [request.start_address for request in bridge._read_plan]
+
+
 async def test_life_bit_write_happens_even_if_reads_fail() -> None:
     """A failed comTimeout read must not gate the keep-alive write."""
 
@@ -308,10 +327,11 @@ async def test_life_bit_cycle_writes_one_and_returns_interval() -> None:
     unit = ScriptedUnit(_wallbox)
     interval = await _bridge(unit)._async_life_bit_cycle()
 
+    # The write comes first, so a slow read cannot delay it past comTimeout.
     # Only comTimeout is read. The life bit itself is not read back: the
     # wallbox clears it about comTimeout/2 after the write, so right before
     # the next write it still holds our 1.
-    assert unit.requests == [("holding", 2002, 1), ("write", 6000, 1)]
+    assert unit.requests == [("write", 6000, 1), ("holding", 2002, 1)]
     assert interval == 10.0
 
 
