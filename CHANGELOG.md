@@ -2,6 +2,10 @@
 
 ## [Unreleased] - Simulator on tmodbus, shorter docs
 
+### Added
+
+- **Unite settings from the REST API**, which Home Assistant can show and change: *Authorization mode* (RFID list, any RFID card, autostart or the OCPP backend) and operation mode as selects; installation current limit, load shedding minimum current and unbalanced load maximum current as numbers; off-peak charging, off-peak charging on weekends, unbalanced load detection, Wi-Fi hotspot and continue charging after power loss as switches. The off-peak interval and the load management mode are read-only sensors. With *Accept All RFID Cards* or *Autostart*, turning free charging off does not keep others from charging. Writes to these fields are not yet tested on a wallbox ([#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)).
+
 ### Fixed
 
 - **REST API login works on wallboxes that answer with HTTP 201.** Some firmware answers a successful login with `201 Created` instead of `200 OK`. The integration treated that as a failed login, so the REST API could not be set up ("Login failed with HTTP 201"). Every 2xx answer now counts as success.
