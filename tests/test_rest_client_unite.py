@@ -60,6 +60,19 @@ async def test_unite_free_charging_true_parses() -> None:
     assert data.free_charging_enabled is True
 
 
+async def test_unite_malformed_field_items_are_skipped() -> None:
+    """A null or string item must not fail the whole poll."""
+
+    client = _unite_client()
+    client._get = AsyncMock(  # type: ignore[method-assign]
+        return_value=[None, "x", {"fieldKey": "ocppConfigurations.freeModeActive", "value": "TRUE"}]
+    )
+
+    data = await client.get_data()
+
+    assert data.free_charging_enabled is True
+
+
 async def test_unite_unknown_led_level_is_dropped() -> None:
     client = _unite_client()
     client._get = AsyncMock(  # type: ignore[method-assign]

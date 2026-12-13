@@ -15,7 +15,7 @@ from .const import (
     UNITE_LED_DIMMING_API_TO_OPTION,
     UNITE_LED_DIMMING_OPTION_TO_API,
 )
-from .entity import WebastoRestEntity
+from .entity import WebastoRestEntity, pending_expired, pending_started
 from .rest_client import RestClientError
 from .rest_coordinator import WebastoRestCoordinator
 
@@ -67,6 +67,7 @@ class WebastoLedDimming(WebastoRestEntity, SelectEntity):
         # wallbox's camelCase API values are mapped in/out below.
         self._attr_options = list(UNITE_LED_DIMMING_OPTION_TO_API)
         self._pending_option: str | None = None
+        self._pending_since = 0.0
         self._update_from_rest()
 
     def _update_from_rest(self) -> None:
@@ -76,7 +77,9 @@ class WebastoLedDimming(WebastoRestEntity, SelectEntity):
         api_value = None if rest_data is None else rest_data.led_dimming_level
         current = UNITE_LED_DIMMING_API_TO_OPTION.get(api_value) if api_value else None
         # Drop the optimistic value once the wallbox confirms it via REST.
-        if self._pending_option is not None and current == self._pending_option:
+        if self._pending_option is not None and (
+            current == self._pending_option or pending_expired(self._pending_since)
+        ):
             self._pending_option = None
 
         if self._pending_option is not None:
@@ -92,6 +95,7 @@ class WebastoLedDimming(WebastoRestEntity, SelectEntity):
         """Set the LED dimming level via REST API."""
 
         self._pending_option = option
+        self._pending_since = pending_started()
         self._attr_current_option = option
         if self.hass is not None:
             self.async_write_ha_state()
