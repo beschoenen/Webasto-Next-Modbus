@@ -5,7 +5,7 @@ The Unite serves its whole configuration from one endpoint, `GET /api/configurat
 The integration reads these fields (tracked in [#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)):
 
 - Controls: `ocppConfigurations.freeModeActive`, `ocppConfigurations.freeModeRfid`, `generalSettings.ledDimmingLevel` and `generalSettings.randomisedDelayMaximumDuration`.
-- Settings Home Assistant can change: `authorizationMode.mode`, `installationSettings.operationMode`, `currentLimiterValue`, `loadSheddingMinimumCurrent`, `unbalancedLoadDetection`, `unbalancedLoadDetectionMaxCurrent`, `generalSettings.ecoCharge`, `ecoChargeWeekends`, `wifiHotspotSettings.enable` and `ocppConfigurations.continueChargingAfterPowerLoss`. The integration writes the value in the form the wallbox reports it (`"1"`/`"0"`, `"true"`/`"false"` or `"True"`/`"False"`, depending on the field).
+- Settings Home Assistant can change: `authorizationMode.mode`, `installationSettings.operationMode`, `currentLimiterValue`, `loadSheddingMinimumCurrent`, `unbalancedLoadDetection`, `unbalancedLoadDetectionMaxCurrent`, `lockableCable`, `generalSettings.ecoCharge`, `ecoChargeWeekends`, `wifiHotspotSettings.enable` and `ocppConfigurations.continueChargingAfterPowerLoss`. The integration writes the value in the form the wallbox reports it (`"1"`/`"0"`, `"true"`/`"false"` or `"True"`/`"False"`, depending on the field).
 - Read-only entities: `generalSettings.ecoChargeInterval` (the format of a set interval is not known) and `dlmSettings.dlmMode` (leaving Modbus TCP can stop the Modbus control).
 
 It keeps no other field, so the passwords and keys in the response never reach entities or diagnostics. The client refuses to write any field that is not in this list.

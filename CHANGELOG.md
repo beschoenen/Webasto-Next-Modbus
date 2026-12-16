@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Cable locking switch on the Unite** (REST API). It shows and changes the wallbox setting `installationSettings.lockableCable`. The vendor does not describe what the setting does; the name says that the wallbox can lock the cable in the socket. The unite_ev_charger integration changes the same setting on a real wallbox. It is not yet tested with this integration.
 - **Unite settings from the REST API**, which Home Assistant can show and change: *Authorization mode* (RFID list, any RFID card, autostart or the OCPP backend) and operation mode as selects; installation current limit, load shedding minimum current and unbalanced load maximum current as numbers; off-peak charging, off-peak charging on weekends, unbalanced load detection, Wi-Fi hotspot and continue charging after power loss as switches. The off-peak interval and the load management mode are read-only sensors. With *Accept All RFID Cards* or *Autostart*, turning free charging off does not keep others from charging. Writes to these fields are not yet tested on a wallbox ([#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)).
 
 ### Fixed

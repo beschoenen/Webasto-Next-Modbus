@@ -328,6 +328,9 @@
       "unbalanced_load_detection": {
         "name": "Unbalanced Load Detection"
       },
+      "lockable_cable": {
+        "name": "Cable locking"
+      },
       "wifi_hotspot": {
         "name": "Wi-Fi Hotspot"
       },

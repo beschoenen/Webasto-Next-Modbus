@@ -79,6 +79,7 @@ UNITE_WRITABLE_FIELDS: Final = frozenset(
         "installationSettings.loadSheddingMinimumCurrent",
         "installationSettings.unbalancedLoadDetection",
         "installationSettings.unbalancedLoadDetectionMaxCurrent",
+        "installationSettings.lockableCable",
         "generalSettings.ecoCharge",
         "generalSettings.ecoChargeWeekends",
         "wifiHotspotSettings.enable",

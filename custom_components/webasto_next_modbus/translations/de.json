@@ -300,6 +300,9 @@
       "unbalanced_load_detection": {
         "name": "Schieflasterkennung"
       },
+      "lockable_cable": {
+        "name": "Kabelverriegelung"
+      },
       "wifi_hotspot": {
         "name": "WLAN-Hotspot"
       },

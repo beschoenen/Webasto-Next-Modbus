@@ -720,6 +720,16 @@ def _unite_setting_entity(platform: str, key: str, rest: _DummyRestCoordinator):
         ),
         (
             "switch",
+            "lockable_cable",
+            "lockable_cable",
+            True,
+            ("async_turn_off",),
+            False,
+            "installationSettings.lockableCable",
+            "0",
+        ),
+        (
+            "switch",
             "continue_charging_after_power_loss",
             "continue_charging_after_power_loss",
             False,

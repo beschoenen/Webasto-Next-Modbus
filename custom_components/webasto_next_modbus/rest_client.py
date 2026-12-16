@@ -124,6 +124,7 @@ class RestData:
     load_shedding_minimum_current: int | None = None
     unbalanced_load_detection: bool | None = None
     unbalanced_load_max_current: int | None = None
+    lockable_cable: bool | None = None
     load_management_mode: str | None = None
     wifi_hotspot_enabled: bool | None = None
     continue_charging_after_power_loss: bool | None = None
@@ -741,6 +742,7 @@ class RestClient:
                 "unbalanced_load_max_current",
                 self._safe_int,
             ),
+            "installationSettings.lockableCable": ("lockable_cable", self._parse_bool),
             "dlmSettings.dlmMode": (
                 "load_management_mode",
                 lambda v: UNITE_LOAD_MANAGEMENT_MODES.get(str(v)),

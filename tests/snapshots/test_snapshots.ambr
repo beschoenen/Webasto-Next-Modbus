@@ -65,6 +65,7 @@
         'led_dimming_level': None,
         'load_management_mode': None,
         'load_shedding_minimum_current': None,
+        'lockable_cable': None,
         'mac_address_ethernet': '**REDACTED**',
         'mac_address_wifi': None,
         'off_peak_charging': None,
@@ -165,6 +166,7 @@
         'led_dimming_level': 'mid',
         'load_management_mode': 'modbus_tcp',
         'load_shedding_minimum_current': 16,
+        'lockable_cable': None,
         'mac_address_ethernet': None,
         'mac_address_wifi': None,
         'off_peak_charging': False,
@@ -5261,6 +5263,56 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': '0',
+  })
+# ---
+# name: test_entities[unite][switch.wallbox_cable_locking-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'switch.wallbox_cable_locking',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Cable locking',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Cable locking',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'lockable_cable',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-lockable_cable',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][switch.wallbox_cable_locking-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Cable locking',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.wallbox_cable_locking',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'unknown',
   })
 # ---
 # name: test_entities[unite][switch.wallbox_continue_charging_after_power_loss-entry]

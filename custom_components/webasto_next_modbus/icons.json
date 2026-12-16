@@ -166,6 +166,12 @@
       "unbalanced_load_detection": {
         "default": "mdi:scale-unbalanced"
       },
+      "lockable_cable": {
+        "default": "mdi:lock",
+        "state": {
+          "off": "mdi:lock-open-variant"
+        }
+      },
       "wifi_hotspot": {
         "default": "mdi:wifi"
       },

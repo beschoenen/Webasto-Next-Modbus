@@ -59,6 +59,7 @@ SETTINGS_FIELDS = [
     {"fieldKey": "installationSettings.loadSheddingMinimumCurrent", "value": "8"},
     {"fieldKey": "installationSettings.unbalancedLoadDetection", "value": 1},
     {"fieldKey": "installationSettings.unbalancedLoadDetectionMaxCurrent", "value": 20},
+    {"fieldKey": "installationSettings.lockableCable", "value": 1},
     {"fieldKey": "dlmSettings.dlmMode", "value": "Enabled"},
     {"fieldKey": "wifiHotspotSettings.enable", "value": "true"},
     {"fieldKey": "ocppConfigurations.continueChargingAfterPowerLoss", "value": "True"},
@@ -84,6 +85,7 @@ async def test_unite_settings_are_parsed() -> None:
     assert data.load_shedding_minimum_current == 8
     assert data.unbalanced_load_detection is True
     assert data.unbalanced_load_max_current == 20
+    assert data.lockable_cable is True
     assert data.load_management_mode == "master_slave"
     assert data.wifi_hotspot_enabled is True
     assert data.continue_charging_after_power_loss is True

@@ -62,6 +62,13 @@ UNITE_SETTING_SWITCHES: list[UniteSettingSwitchDefinition] = [
         enabled_default=False,
     ),
     UniteSettingSwitchDefinition(
+        "lockable_cable",
+        "installationSettings.lockableCable",
+        lambda d: d.lockable_cable,
+        "1",
+        "0",
+    ),
+    UniteSettingSwitchDefinition(
         "wifi_hotspot",
         "wifiHotspotSettings.enable",
         lambda d: d.wifi_hotspot_enabled,
