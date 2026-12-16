@@ -17,6 +17,7 @@ from modbus_connection import (
 )
 
 from .const import (
+    MIN_CHARGING_CURRENT,
     MODEL_NEXT,
     MODEL_UNITE,
     REGISTER_TYPE,
@@ -71,6 +72,9 @@ LIFE_BIT_BACKOFF_MAX: Final = LIFE_BIT_MAX_INTERVAL
 # Only these remove an optional block from the read plan; anything else
 # (busy, acknowledge, ...) is transient.
 _UNSUPPORTED_REGISTER_CODES: Final = frozenset({1, 2})
+
+# The dynamic charging-current limit (5004), which the charging hold drives.
+CURRENT_LIMIT_KEY: Final = "set_current_a"
 
 
 class WebastoModbusError(Exception):
@@ -254,6 +258,11 @@ class ModbusBridge:
         # on the shared connection, so no request (not even a retry of one
         # that was in flight) may use the unit afterwards.
         self._closed = False
+        # Charging hold (Unite "Charging enabled" switch). While paused, every
+        # write to the current limit (5004) writes 0 A instead and the
+        # requested value is kept for the resume.
+        self._charging_paused = False
+        self._requested_current: int | None = None
 
     # ------------------------------------------------------------------ #
     # Life bit
@@ -445,6 +454,11 @@ class ModbusBridge:
         if not register.writable:
             raise ValueError(f"Register {register.key} is not writable")
 
+        if register.key == CURRENT_LIMIT_KEY:
+            self._requested_current = value
+            if self._charging_paused:
+                value = 0
+
         await self._call_with_retry(
             lambda: self._async_write_register_once(register, value),
             f"write register {register.key}",
@@ -463,6 +477,105 @@ class ModbusBridge:
         await self.async_write_register(register, SESSION_COMMAND_IDLE_VALUE)
         await asyncio.sleep(SESSION_COMMAND_RESET_DELAY)
         await self.async_write_register(register, value)
+
+    # ------------------------------------------------------------------ #
+    # Charging hold
+    # ------------------------------------------------------------------ #
+
+    @property
+    def charging_paused(self) -> bool:
+        """Return True while the charging hold keeps the current limit at 0 A."""
+
+        return self._charging_paused
+
+    @property
+    def requested_current(self) -> int | None:
+        """Return the last current limit requested for register 5004."""
+
+        return self._requested_current
+
+    def set_charging_paused(self, paused: bool) -> None:
+        """Set the hold flag without writing (used to restore it at startup)."""
+
+        self._charging_paused = paused
+
+    async def async_pause_charging(self) -> None:
+        """Stop charging by holding the current limit (5004) at 0 A.
+
+        The Unite has no session command register. A 0 A limit stops the
+        session, but the wallbox resets the limit on plug-in and on a new
+        Modbus connection, so async_reassert_charging_hold() must run after
+        every poll while the hold is active.
+        """
+
+        if self._requested_current is None and not self._charging_paused:
+            # Nothing was written since startup: remember the wallbox's own
+            # limit, so the resume writes that back instead of the maximum.
+            try:
+                value = await self.async_read_register(get_register(CURRENT_LIMIT_KEY))
+            except WebastoModbusError as err:
+                _LOGGER.debug("Reading the current limit before the pause failed: %s", err)
+            else:
+                if isinstance(value, int) and value >= MIN_CHARGING_CURRENT:
+                    self._requested_current = value
+        previous = self._charging_paused
+        self._charging_paused = True
+        try:
+            await self._async_write_current_limit(0)
+        except WebastoModbusError:
+            self._charging_paused = previous
+            raise
+
+    async def async_resume_charging(self, fallback_current: int) -> int:
+        """End the hold and write the requested current limit back.
+
+        Returns the current written. When no usable current was requested
+        (none, or below the minimum), ``fallback_current`` is used.
+        """
+
+        requested = self._requested_current
+        current = (
+            requested
+            if requested is not None and requested >= MIN_CHARGING_CURRENT
+            else fallback_current
+        )
+        previous = self._charging_paused
+        self._charging_paused = False
+        try:
+            await self._async_write_current_limit(current)
+        except WebastoModbusError:
+            self._charging_paused = previous
+            raise
+        self._requested_current = current
+        return current
+
+    async def async_reassert_charging_hold(self) -> None:
+        """Write 0 A again if the wallbox reset the current limit.
+
+        Reads the limit first, so the register is only written when the
+        wallbox changed it. If the read fails, write 0 A anyway.
+        """
+
+        if not self._charging_paused:
+            return
+        register = get_register(CURRENT_LIMIT_KEY)
+        try:
+            value = await self.async_read_register(register)
+        except WebastoModbusError as err:
+            _LOGGER.debug("Reading the current limit failed, writing 0 A: %s", err)
+            value = None
+        if value == 0:
+            return
+        _LOGGER.debug("Current limit is %s while charging is paused, writing 0 A", value)
+        await self._async_write_current_limit(0)
+
+    async def _async_write_current_limit(self, value: int) -> None:
+        register = get_register(CURRENT_LIMIT_KEY)
+        await self._call_with_retry(
+            lambda: self._async_write_register_once(register, value),
+            f"write register {register.key}",
+            WRITE_ATTEMPTS,
+        )
 
     async def _call_with_retry(
         self,

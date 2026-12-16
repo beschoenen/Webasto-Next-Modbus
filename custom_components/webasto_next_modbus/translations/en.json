@@ -313,6 +313,9 @@
       }
     },
     "switch": {
+      "charging_enabled": {
+        "name": "Charging enabled"
+      },
       "free_charging": {
         "name": "Free Charging"
       },

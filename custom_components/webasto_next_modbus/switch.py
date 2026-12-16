@@ -6,22 +6,32 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
-from homeassistant.const import CONF_HOST, EntityCategory
+from homeassistant.const import CONF_HOST, STATE_OFF, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import WebastoConfigEntry
-from .const import DOMAIN, MODEL_UNITE, RegisterDefinition, get_switch_registers
+from .const import (
+    DOMAIN,
+    MODEL_UNITE,
+    SIGNAL_REGISTER_WRITTEN,
+    RegisterDefinition,
+    get_switch_registers,
+)
 from .coordinator import WebastoDataCoordinator
 from .entity import (
     WebastoRegisterEntity,
     WebastoRestEntity,
     WebastoUniteSettingEntity,
+    build_device_info,
     pending_expired,
     pending_started,
 )
-from .hub import ModbusBridge
+from .hub import CURRENT_LIMIT_KEY, ModbusBridge, WebastoModbusError
 from .rest_client import RestClientError, RestData
 from .rest_coordinator import WebastoRestCoordinator
 
@@ -99,6 +109,19 @@ async def async_setup_entry(
         )
         for register in get_switch_registers(runtime.model)
     ]
+
+    # The Unite has no start/stop-session register (5006): charging is
+    # stopped and started through the current limit (5004) instead.
+    if runtime.model == MODEL_UNITE:
+        entities.append(
+            WebastoChargingEnabledSwitch(
+                runtime.coordinator,
+                runtime.bridge,
+                host,
+                runtime.device_name,
+                runtime.max_current,
+            )
+        )
 
     # Free charging is a REST setting (Next and Unite).
     if (rest := runtime.rest_coordinator) is not None:
@@ -202,6 +225,91 @@ class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
                 self.async_write_ha_state()
             raise
         await self.coordinator.async_request_refresh()
+
+
+class WebastoChargingEnabledSwitch(
+    CoordinatorEntity[WebastoDataCoordinator], RestoreEntity, SwitchEntity
+):
+    """Start and stop charging on the Unite through the current limit (5004).
+
+    Off writes 0 A and keeps it there: the Unite resets the limit on plug-in
+    and on a new Modbus connection, so the coordinator writes 0 A again after
+    each poll. On writes the last requested current back. Current-limit writes
+    made while off (number entity, set_current action, blueprints) are kept
+    for the resume and do not start charging. The state survives a restart.
+    """
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "charging_enabled"
+    _attr_device_class = SwitchDeviceClass.SWITCH
+
+    def __init__(
+        self,
+        coordinator: WebastoDataCoordinator,
+        bridge: ModbusBridge,
+        host: str,
+        device_name: str,
+        max_current: int,
+    ) -> None:
+        super().__init__(coordinator)
+        self._bridge = bridge
+        self._max_current = max_current
+        self._unique_prefix = coordinator.device_slug
+        self._attr_unique_id = f"{self._unique_prefix}-charging_enabled"
+        self._attr_device_info = build_device_info(
+            self._unique_prefix, device_name, coordinator.device_model_name, host
+        )
+        self._attr_is_on = not bridge.charging_paused
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the hold: a paused wallbox stays paused after a restart."""
+
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        if last_state is not None and last_state.state == STATE_OFF:
+            # No write here: the wallbox may still be booting. The next poll
+            # writes 0 A (async_reassert_charging_hold).
+            self._bridge.set_charging_paused(True)
+        self._attr_is_on = not self._bridge.charging_paused
+        self.async_write_ha_state()
+
+    def _handle_coordinator_update(self) -> None:
+        self._attr_is_on = not self._bridge.charging_paused
+        super()._handle_coordinator_update()
+
+    async def async_turn_on(self, **kwargs: object) -> None:
+        """Resume charging with the last requested current."""
+
+        try:
+            current = await self._bridge.async_resume_charging(self._max_current)
+        except WebastoModbusError as err:
+            raise _write_failed(err) from err
+        # Show the written limit on the current-limit number entity.
+        async_dispatcher_send(
+            self.hass, SIGNAL_REGISTER_WRITTEN, self._unique_prefix, CURRENT_LIMIT_KEY, current
+        )
+        self._attr_is_on = True
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
+
+    async def async_turn_off(self, **kwargs: object) -> None:
+        """Stop charging and hold the current limit at 0 A."""
+
+        try:
+            await self._bridge.async_pause_charging()
+        except WebastoModbusError as err:
+            raise _write_failed(err) from err
+        self._attr_is_on = False
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
+
+
+def _write_failed(err: WebastoModbusError) -> HomeAssistantError:
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key="write_failed",
+        translation_placeholders={"error": str(err)},
+    )
 
 
 class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):

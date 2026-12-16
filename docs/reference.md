@@ -12,9 +12,17 @@ Everything the integration creates, what each action does and how often data is 
 | Numbers | Charging current limit (0–32 A), fail-safe current (6–32 A), fail-safe timeout (6–120 s) |
 | Buttons | Start charging and stop charging (Next only), send keep-alive |
 | Binary sensors | Connected (stays available while the wallbox is offline, useful in automations), Charging |
-| Switches | Three-phase charging (Unite only, see [limitations](support.md#known-limitations)) |
+| Switches | Charging enabled (Unite only), three-phase charging (Unite only, see [limitations](support.md#known-limitations)) |
 
 The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It reports the session RFID tag from firmware 3.156 on. It has no smart-vehicle detection.
+
+The Unite has no start/stop command, so it gets the *Charging enabled* switch instead of the start and stop buttons:
+
+- Turn it off to stop charging. The integration sets the charging current limit to 0 A and keeps it there. The Unite resets the limit when a car is plugged in and when the Modbus connection is opened again. The integration then writes 0 A again at the next poll, so a car can charge for up to one scan interval.
+- While the switch is off, a new charging current limit (from the number entity, the `set_current` action or a blueprint) is kept but not sent. Charging does not start.
+- Turn it on to charge again. The integration writes the last requested limit, or the limit the wallbox had before the stop. If neither is known or it is below 6 A, it writes the maximum current of the variant.
+- The switch keeps its state after a restart of Home Assistant.
+- When Home Assistant stops talking to the wallbox, the wallbox uses the fail-safe current after the fail-safe timeout, also when the switch is off.
 
 Some niche entities start **disabled** and can be enabled on the device page: the EVSE, cable and EV current-limit diagnostics, session start and end time, the RFID tag of the last session and the *Send keep-alive* button. A fault code or state the vendor has not documented shows as *unknown*.
 

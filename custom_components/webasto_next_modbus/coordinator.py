@@ -151,8 +151,20 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._emit_fault_trigger(previous_data, data)
             if self._identity_attempts_left:
                 await self._async_read_identity()
+            await self._async_reassert_charging_hold()
 
             return data
+
+    async def _async_reassert_charging_hold(self) -> None:
+        """Keep a paused Unite at 0 A (it resets 5004 on plug-in and reconnect)."""
+
+        if not self._bridge.charging_paused:
+            return
+        try:
+            await self._bridge.async_reassert_charging_hold()
+        except WebastoModbusError as err:
+            # The next poll tries again; do not fail the data update.
+            _LOGGER.warning("Could not hold the charging current at 0 A: %s", err)
 
     async def _async_read_identity(self) -> None:
         """Read the Unite's serial number and firmware for the device page."""
