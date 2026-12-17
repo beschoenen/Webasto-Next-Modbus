@@ -14,7 +14,9 @@ Everything the integration creates, what each action does and how often data is 
 | Binary sensors | Connected (stays available while the wallbox is offline, useful in automations), Charging |
 | Switches | Three-phase charging (Unite only, see [limitations](support.md#known-limitations)) |
 
-The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It reports the session RFID tag from firmware 3.156 on. It has no smart-vehicle detection.
+The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It reports the session RFID tag from firmware 3.156 on. It has no smart-vehicle detection. The diagnostic sensor *Installed phases* (disabled by default) shows how the wallbox is installed: single-phase or three-phase. A three-phase wallbox can show single-phase while it is stuck at single-phase.
+
+On the Unite, the charging current limit shows the value the wallbox reports at each poll. This includes the resets of the wallbox, for example on plug-in. On the Next, it shows the last value that was set.
 
 Some niche entities start **disabled** and can be enabled on the device page: the EVSE, cable and EV current-limit diagnostics, session start and end time, the RFID tag of the last session and the *Send keep-alive* button. A fault code or state the vendor has not documented shows as *unknown*.
 
@@ -29,7 +31,7 @@ Some niche entities start **disabled** and can be enabled on the device page: th
 | Text | Free charging tag ID | Free charging tag ID |
 | Buttons | Restart wallbox | Restart wallbox |
 
-On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the serial number and the firmware version appear on the device page. They are read over Modbus once, after the first successful poll.
+On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the serial number, the firmware version and the brand appear on the device page, and the model code of the wallbox appears as the model ID. They are read over Modbus once, after the first successful poll.
 
 ## Actions
 

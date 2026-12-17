@@ -186,6 +186,32 @@ async def test_number_write_failure_raises_homeassistant_error(coordinator_fixtu
 
 
 @pytest.mark.asyncio
+async def test_unite_current_limit_shows_the_polled_value(coordinator_fixture) -> None:
+    """On the Unite the limit follows the wallbox, and a missed read keeps the last write."""
+
+    from custom_components.webasto_next_modbus.const import MODEL_UNITE, get_number_registers
+
+    coordinator, bridge = coordinator_fixture
+    register = next(r for r in get_number_registers(MODEL_UNITE) if r.key == "set_current_a")
+    assert not register.write_only
+    coordinator.data = {register.key: 16}
+
+    number = WebastoNumber(coordinator, bridge, "192.0.2.15", register, DEVICE_NAME, 32)
+    await number.async_set_native_value(10)
+
+    with patch.object(WebastoRegisterEntity, "_handle_coordinator_update", return_value=None):
+        # The wallbox reset the limit by itself.
+        coordinator.data = {register.key: 6}
+        number._handle_coordinator_update()
+        assert number.native_value == 6
+
+        # The optional register was not answered in this poll.
+        coordinator.data = {register.key: None}
+        number._handle_coordinator_update()
+        assert number.native_value == 10
+
+
+@pytest.mark.asyncio
 async def test_write_only_number_persists_last_value(coordinator_fixture) -> None:
     """Write-only numbers should surface the last written value to the UI."""
 

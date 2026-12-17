@@ -201,6 +201,13 @@
           "three_phase": "Three-phase"
         }
       },
+      "installed_phases": {
+        "name": "Installed phases",
+        "state": {
+          "single_phase": "Single-phase",
+          "three_phase": "Three-phase"
+        }
+      },
       "session_max_current_a": {
         "name": "Max Current"
       },

@@ -5,6 +5,12 @@
 ### Added
 
 - **Unite session RFID and identity over Modbus.** The *User ID* sensor (disabled by default) now shows the RFID tag of the session on the Unite, read from input register 1516 (firmware 3.156 or newer). The serial number and firmware version appear on the device page; they are read once after the first successful poll. The registers and their UTF-16BE text decoding are the ones evcc uses for the same wallbox.
+- **Brand and model of the Unite on the device page.** The brand (input register 190) becomes the manufacturer and the model code (input register 210) the model ID. They are read once, with the serial number and the firmware. Registers and decoding match evcc's Vestel driver.
+- **Installed phases sensor on the Unite** (diagnostic, disabled by default), from input register 404: single-phase or three-phase. evcc offers phase switching only when it reads three-phase.
+
+### Changed
+
+- **The Unite's charging current limit shows the wallbox value.** Register 5004 is now polled on the Unite, as evcc and unite_ev_charger do. The number shows the limit that the wallbox applies, also after the wallbox resets it (for example on plug-in or on a new Modbus connection), instead of the last value that was set. When the wallbox does not answer the read, the number keeps the last value that was set. The Next is unchanged.
 
 ## [2.1.0] - 2026-12-17 - Separate REST API host, for evcc's Modbus proxy
 

@@ -34,6 +34,7 @@ from custom_components.webasto_next_modbus.const import (
     MODEL_UNITE,
     SESSION_COMMAND_START_VALUE,
     VARIANT_22_KW,
+    get_model_display_name,
 )
 from tests.conftest import HA_HOST, HA_PORT, HA_UNIT_ID, make_config_entry
 from virtual_wallbox.simulator import VirtualWallboxState
@@ -421,7 +422,7 @@ async def test_only_stale_devices_can_be_removed(
 
 
 async def test_unite_identity_and_session_rfid(hass: HomeAssistant) -> None:
-    """The Unite's serial number and firmware reach the device page; the RFID is a sensor.
+    """The Unite's identity reaches the device page; the RFID is a sensor.
 
     The text registers hold one UTF-16BE character per register, as on the
     real wallbox (and as evcc's Vestel driver reads them).
@@ -438,6 +439,8 @@ async def test_unite_identity_and_session_rfid(hass: HomeAssistant) -> None:
             "charge_point_state": 0,
             "serial_number": "SN-0001",
             "firmware_version": "v3.187.42",
+            "brand": "Ampure",
+            "model": "UNITE",
             "session_user_id": "04A1B2C3",
         },
     )
@@ -454,11 +457,55 @@ async def test_unite_identity_and_session_rfid(hass: HomeAssistant) -> None:
         assert len(devices) == 1
         assert devices[0].serial_number == "SN-0001"
         assert devices[0].sw_version == "v3.187.42"
+        # The brand replaces the default manufacturer, also after the entities
+        # were added; the chosen model stays and the wallbox's code is the model ID.
+        assert devices[0].manufacturer == "Ampure"
+        assert devices[0].model == get_model_display_name(MODEL_UNITE)
+        assert devices[0].model_id == "UNITE"
 
         assert entry.runtime_data.coordinator.data["session_user_id"] == "04A1B2C3"
 
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
+
+
+async def test_unite_polls_the_current_limit_and_installed_phases(hass: HomeAssistant) -> None:
+    """On the Unite the number shows the limit the wallbox reports, not the last write."""
+
+    from virtual_wallbox.simulator import Scenario, register_virtual_wallbox
+
+    scenario = Scenario(
+        unit_id=HA_UNIT_ID,
+        model=MODEL_UNITE,
+        values={"charge_point_state": 0, "set_current_a": 10, "installed_phases": 1},
+    )
+    with register_virtual_wallbox(host=HA_HOST, port=HA_PORT, scenario=scenario) as state:
+        entry = make_config_entry(model=MODEL_UNITE)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        coordinator = entry.runtime_data.coordinator
+        assert coordinator.data["set_current_a"] == 10
+        assert coordinator.data["installed_phases"] == 1
+
+        # The wallbox resets the limit by itself (for example on plug-in).
+        state.write_register(5004, 6)
+        await coordinator.async_refresh()
+        assert coordinator.data["set_current_a"] == 6
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+async def test_next_does_not_poll_the_current_limit() -> None:
+    from custom_components.webasto_next_modbus.const import get_readable_registers
+
+    next_keys = {r.key for r in get_readable_registers(MODEL_NEXT)}
+    unite_keys = {r.key for r in get_readable_registers(MODEL_UNITE)}
+    assert "set_current_a" not in next_keys
+    assert "installed_phases" not in next_keys
+    assert {"set_current_a", "installed_phases"} <= unite_keys
 
 
 async def test_identity_read_failure_is_retried_then_given_up(hass: HomeAssistant) -> None:
@@ -478,8 +525,8 @@ async def test_identity_read_failure_is_retried_then_given_up(hass: HomeAssistan
     for _ in range(5):
         await coordinator._async_update_data()
 
-    # Two identity registers per attempt, three attempts.
-    assert bridge.async_read_register.await_count == 6
+    # Four identity registers per attempt, three attempts.
+    assert bridge.async_read_register.await_count == 12
 
 
 async def test_next_reads_no_identity_registers(hass: HomeAssistant) -> None:

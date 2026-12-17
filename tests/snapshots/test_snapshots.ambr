@@ -128,12 +128,14 @@
       'failsafe_current_a': 16,
       'failsafe_timeout_s': 60,
       'fault_code': 0,
+      'installed_phases': 0,
       'number_of_phases': 0,
       'session_duration_s': 0,
       'session_end_time': 0,
       'session_max_current_a': 32,
       'session_start_time': 0,
       'session_user_id': '',
+      'set_current_a': 0,
       'voltage_l1': 0,
       'voltage_l2': 0,
       'voltage_l3': 0,
@@ -2993,7 +2995,6 @@
 # name: test_entities[unite][number.wallbox_charging_current_limit-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
-      <EntityStateAttribute.ASSUMED_STATE: 'assumed_state'>: True,
       <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'current',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Charging Current Limit',
       <NumberEntityCapabilityAttribute.MAX: 'max'>: 32.0,
@@ -3007,7 +3008,7 @@
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
-    'state': '0.0',
+    'state': '0',
   })
 # ---
 # name: test_entities[unite][number.wallbox_failsafe_current-entry]
@@ -4477,6 +4478,66 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'running',
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_installed_phases-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'single_phase',
+        'three_phase',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_installed_phases',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Installed phases',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    'original_icon': None,
+    'original_name': 'Installed phases',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'installed_phases',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-installed_phases',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_installed_phases-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Installed phases',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'single_phase',
+        'three_phase',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_installed_phases',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'single_phase',
   })
 # ---
 # name: test_entities[unite][sensor.wallbox_max_current-entry]

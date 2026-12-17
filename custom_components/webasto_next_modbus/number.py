@@ -171,6 +171,9 @@ class WebastoNumber(WebastoRegisterEntity, RestoreNumber, NumberEntity):
                 self._attr_native_value = None
         else:
             value = self.get_coordinator_value()
+            if value is None and self._last_written_value is not None:
+                # An optional register the wallbox did not answer this poll.
+                value = self._last_written_value
             self._attr_native_value = value
 
         super()._handle_coordinator_update()

@@ -781,12 +781,32 @@ def _build_unite_sensor_registers() -> tuple[RegisterDefinition, ...]:
                 translation_key="chargepoint_power_w",
             ),
             RegisterDefinition(
+                key="installed_phases",
+                name="Installed Phases",
+                # How the wallbox is installed, as a code like register 405:
+                # 0 = single-phase, 1 = three-phase. evcc's Vestel driver offers
+                # phase switching only when it reads 1. A three-phase wallbox
+                # can report 0 while it is stuck at single-phase, so this is a
+                # diagnostic, not a guarantee.
+                address=404,
+                count=1,
+                register_type="input",
+                data_type="uint16",
+                entity="sensor",
+                device_class="enum",
+                entity_category="diagnostic",
+                options=PHASE_COUNT_MAP,
+                optional=True,
+                translation_key="installed_phases",
+                entity_registry_enabled_default=False,
+            ),
+            RegisterDefinition(
                 key="number_of_phases",
                 name="Number of Phases",
                 # The active phase mode is the phase-switch holding register
-                # (405): 0 = single-phase, 1 = three-phase. Register 404 (input)
-                # reports the installed phase count, which stays at 3 on a
-                # three-phase install and so doesn't track the active mode.
+                # (405): 0 = single-phase, 1 = three-phase. Register 404 (input,
+                # the "installed_phases" sensor) reports how the wallbox is
+                # installed and so doesn't track the active mode.
                 address=405,
                 count=1,
                 register_type="holding",
@@ -824,10 +844,21 @@ def _unite_identity_register(key: str, address: int, count: int) -> RegisterDefi
 # One UTF-16BE character per register, as in evcc's Vestel driver.
 UNITE_SERIAL_NUMBER_REGISTER: Final = _unite_identity_register("serial_number", 100, 25)
 UNITE_FIRMWARE_REGISTER: Final = _unite_identity_register("firmware_version", 230, 50)
+UNITE_BRAND_REGISTER: Final = _unite_identity_register("brand", 190, 10)
+UNITE_MODEL_REGISTER: Final = _unite_identity_register("model", 210, 5)
 
 # Failsafe (2000/2002) and the charging-current limit (5004) are holding
 # registers on the Unite too, so the number entities are unchanged.
-UNITE_NUMBER_REGISTERS: Final[tuple[RegisterDefinition, ...]] = NUMBER_REGISTERS
+# The Unite answers reads of the current limit (5004), as evcc and
+# unite_ev_charger use, so it is polled there: the number then shows the limit
+# the wallbox applies, including its reset on plug-in and on a new Modbus
+# connection. Optional, because a firmware may not answer the read.
+UNITE_NUMBER_REGISTERS: Final[tuple[RegisterDefinition, ...]] = tuple(
+    replace(register, write_only=False, optional=True)
+    if register.key == "set_current_a"
+    else register
+    for register in NUMBER_REGISTERS
+)
 
 # Only the keep-alive register (6000) exists on the Unite; the start/stop
 # session command (5006) does not.
@@ -840,7 +871,7 @@ UNITE_CONTROL_REGISTERS: Final[tuple[RegisterDefinition, ...]] = ()
 # Phase switching (1 <-> 3 phase) via holding register 405. Undocumented in the
 # v1.00 Modbus spec but confirmed working on Unite FW 3.187 (community reports
 # in issue #37). Write value 1 = three-phase, 0 = single-phase; the active phase
-# count is read back from `number_of_phases` (404). Marked optional so it is
+# mode is read back from `number_of_phases` (405). Marked optional so it is
 # harmless on firmwares that don't implement it.
 UNITE_PHASE_SWITCH_REGISTER: Final = RegisterDefinition(
     key="phase_switch",
@@ -930,7 +961,12 @@ def get_identity_registers(model: str | None = None) -> tuple[RegisterDefinition
     """Return the identity registers read once for the device page."""
 
     if normalize_model(model) == MODEL_UNITE:
-        return (UNITE_SERIAL_NUMBER_REGISTER, UNITE_FIRMWARE_REGISTER)
+        return (
+            UNITE_SERIAL_NUMBER_REGISTER,
+            UNITE_FIRMWARE_REGISTER,
+            UNITE_BRAND_REGISTER,
+            UNITE_MODEL_REGISTER,
+        )
     return ()
 
 

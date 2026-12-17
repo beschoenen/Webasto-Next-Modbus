@@ -212,6 +212,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
         )
 
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        # The entities just set the default manufacturer; restore what the
+        # wallbox reported.
+        coordinator.async_push_identity()
 
         if rest_coordinator is not None:
             rest_coordinator.async_start_initial_refresh()

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -72,6 +72,7 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # first successful poll; a few tries cover a wallbox that is busy.
         self._identity_registers = get_identity_registers(model)
         self._identity_attempts_left = 3 if self._identity_registers else 0
+        self._identity: dict[str, str] = {}
 
         super().__init__(
             hass,
@@ -138,19 +139,36 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             except WebastoModbusError as err:
                 _LOGGER.debug("Reading %s failed: %s", register.key, err)
                 continue
-            if isinstance(value, str) and value:
-                values[register.key] = value
+            if isinstance(value, str) and value.strip():
+                values[register.key] = value.strip()
         if not values:
             return
         self._identity_attempts_left = 0
-        if self.config_entry is None:
+        self._identity = values
+        self.async_push_identity()
+
+    @callback
+    def async_push_identity(self) -> None:
+        """Write the identity read from the wallbox to the device page.
+
+        Entities set the manufacturer when they are added, which happens after
+        the first poll, so setup calls this again once the platforms are set up.
+        """
+
+        if not self._identity or self.config_entry is None:
             return
         # Pass only what was read: None would clear a value on the device page.
+        # The model chosen in the config flow stays the model; the wallbox's
+        # own model code goes to the model ID.
         kwargs: dict[str, str] = {}
-        if "serial_number" in values:
-            kwargs["serial_number"] = values["serial_number"]
-        if "firmware_version" in values:
-            kwargs["sw_version"] = values["firmware_version"]
+        for key, field in (
+            ("serial_number", "serial_number"),
+            ("firmware_version", "sw_version"),
+            ("brand", "manufacturer"),
+            ("model", "model_id"),
+        ):
+            if key in self._identity:
+                kwargs[field] = self._identity[key]
         dr.async_get(self.hass).async_get_or_create(
             config_entry_id=self.config_entry.entry_id,
             identifiers={(DOMAIN, self._device_slug)},
